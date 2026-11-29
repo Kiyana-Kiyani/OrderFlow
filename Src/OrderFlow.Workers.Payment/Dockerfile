@@ -10,6 +10,9 @@ WORKDIR /app
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 ARG BUILD_CONFIGURATION=Release
 WORKDIR /src
+COPY ["Directory.Build.props", "./"]
+COPY ["Directory.Packages.props", "./"]
+COPY ["global.json", "./"]
 COPY ["Src/OrderFlow.Workers.Payment/OrderFlow.Worker.Payment.csproj", "Src/OrderFlow.Workers.Payment/"]
 COPY ["Src/OrderFlow.Contracts/OrderFlow.Contracts.csproj", "Src/OrderFlow.Contracts/"]
 RUN dotnet restore "./Src/OrderFlow.Workers.Payment/OrderFlow.Worker.Payment.csproj"
