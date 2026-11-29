@@ -1,4 +1,3 @@
-
 name: Build & Test
 
 on:
@@ -39,29 +38,33 @@ jobs:
         run: >
           dotnet test Tests/OrderFlow.UnitTests/OrderFlow.UnitTests.csproj
           --configuration Release --no-build
-          --logger "trx;LogFileName=unit.trx" --results-directory TestResults
-          --collect:"XPlat Code Coverage"
+          --results-directory TestResults
+          --report-trx --report-trx-filename unit.trx
+          --coverage --coverage-output-format cobertura --coverage-output unit.cobertura.xml
 
       - name: Payment worker tests
         run: >
           dotnet test Tests/OrderFlow.Workers.Payment.Tests/OrderFlow.Worker.Payment.Tests.csproj
           --configuration Release --no-build
-          --logger "trx;LogFileName=payment.trx" --results-directory TestResults
-          --collect:"XPlat Code Coverage"
+          --results-directory TestResults
+          --report-trx --report-trx-filename payment.trx
+          --coverage --coverage-output-format cobertura --coverage-output payment.cobertura.xml
 
       - name: Courier worker tests
         run: >
           dotnet test Tests/OrderFlow.Worker.Courier.Tests/OrderFlow.Worker.Courier.Tests.csproj
           --configuration Release --no-build
-          --logger "trx;LogFileName=courier.trx" --results-directory TestResults
-          --collect:"XPlat Code Coverage"
+          --results-directory TestResults
+          --report-trx --report-trx-filename courier.trx
+          --coverage --coverage-output-format cobertura --coverage-output courier.cobertura.xml
 
       - name: Integration tests (Testcontainers)
         run: >
           dotnet test Tests/OrderFlow.IntegrationTests/OrderFlow.IntegrationTests.csproj
           --configuration Release --no-build
-          --logger "trx;LogFileName=integration.trx" --results-directory TestResults
-          --collect:"XPlat Code Coverage"
+          --results-directory TestResults
+          --report-trx --report-trx-filename integration.trx
+          --coverage --coverage-output-format cobertura --coverage-output integration.cobertura.xml
 
       - name: Upload test results
         if: always()

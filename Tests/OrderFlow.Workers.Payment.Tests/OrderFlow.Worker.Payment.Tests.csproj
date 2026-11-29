@@ -6,7 +6,8 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="coverlet.collector" />
+	<PackageReference Include="Microsoft.Testing.Extensions.TrxReport" />
+	<PackageReference Include="Microsoft.Testing.Extensions.CodeCoverage" />
     <PackageReference Include="FluentAssertions" />
     <PackageReference Include="MassTransit.Extensions.DependencyInjection" />
     <PackageReference Include="Microsoft.Extensions.Hosting" />
