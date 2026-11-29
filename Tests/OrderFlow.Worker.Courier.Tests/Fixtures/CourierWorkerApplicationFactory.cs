@@ -39,7 +39,7 @@ public class CourierWorkerApplicationFactory : IAsyncLifetime
             {
                 config.AddInMemoryCollection(new Dictionary<string, string?>
                 {
-                    { "Redis:ConnectionString", _redisContainer.GetConnectionString() },
+                    { "Redis:ConnectionString", $"{_redisContainer.GetConnectionString()},allowAdmin=true" },
                     { "Seq:Url", "http://localhost:5341" }
                 });
             })
@@ -49,9 +49,15 @@ public class CourierWorkerApplicationFactory : IAsyncLifetime
             .ConfigureServices((context, services) =>
             {
                 services.AddSingleton(PushNotificationServiceMock.Object);
+                services.AddSingleton<IConnectionMultiplexer>(_ =>
+                {
+                    var connectionString = context.Configuration["Redis:ConnectionString"];
+                    var options = ConfigurationOptions.Parse(connectionString!);
+                    options.AbortOnConnectFail = false;
 
-                services.AddSingleton<IConnectionMultiplexer>(
-                    ConnectionMultiplexer.Connect(_redisContainer.GetConnectionString()));
+                    return ConnectionMultiplexer.Connect(options);
+                });
+
 
                 services.AddSignalR();
 
