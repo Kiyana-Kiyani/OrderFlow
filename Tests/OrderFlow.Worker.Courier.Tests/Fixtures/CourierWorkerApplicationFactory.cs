@@ -39,7 +39,7 @@ public class CourierWorkerApplicationFactory : IAsyncLifetime
             {
                 config.AddInMemoryCollection(new Dictionary<string, string?>
                 {
-                    { "Redis:ConnectionString", _redisContainer.GetConnectionString() },
+                    { "Redis:ConnectionString", $"{_redisContainer.GetConnectionString()},allowAdmin=true" },
                     { "Seq:Url", "http://localhost:5341" }
                 });
             })
