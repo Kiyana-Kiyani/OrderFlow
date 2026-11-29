@@ -12,6 +12,9 @@ EXPOSE 8081
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 ARG BUILD_CONFIGURATION=Release
 WORKDIR /src
+COPY ["Directory.Build.props", "./"]
+COPY ["Directory.Packages.props", "./"]
+COPY ["global.json", "./"]
 COPY ["Src/OrderFlow.Api/OrderFlow.Api.csproj", "Src/OrderFlow.Api/"]
 COPY ["Src/OrderFlow.Application/OrderFlow.Application.csproj", "Src/OrderFlow.Application/"]
 COPY ["Src/OrderFlow.Contracts/OrderFlow.Contracts.csproj", "Src/OrderFlow.Contracts/"]
