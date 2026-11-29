@@ -49,9 +49,15 @@ public class CourierWorkerApplicationFactory : IAsyncLifetime
             .ConfigureServices((context, services) =>
             {
                 services.AddSingleton(PushNotificationServiceMock.Object);
+                services.AddSingleton<IConnectionMultiplexer>(_ =>
+                {
+                    var connectionString = context.Configuration["Redis:ConnectionString"];
+                    var options = ConfigurationOptions.Parse(connectionString!);
+                    options.AbortOnConnectFail = false;
 
-                services.AddSingleton<IConnectionMultiplexer>(
-                    ConnectionMultiplexer.Connect(_redisContainer.GetConnectionString()));
+                    return ConnectionMultiplexer.Connect(options);
+                });
+
 
                 services.AddSignalR();
 
