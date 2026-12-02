@@ -27,9 +27,11 @@ namespace OrderFlow.Application.Behaviors
             {
                 var requestName = typeof(TRequest).Name;
 
+                // Log only the request type, never the request body: commands like Login and RefreshToken
+                // carry passwords and tokens that must not end up in logs.
                 _logger.LogWarning(
-                    "OrderFlow Long Running Request: {Name} ({ElapsedMilliseconds} milliseconds) {@Request}",
-                    requestName, elapsedMilliseconds, request);
+                    "OrderFlow Long Running Request: {Name} ({ElapsedMilliseconds} milliseconds)",
+                    requestName, elapsedMilliseconds);
             }
             return response;
         }
