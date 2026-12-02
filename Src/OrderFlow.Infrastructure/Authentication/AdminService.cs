@@ -37,7 +37,7 @@ namespace OrderFlow.Infrastructure.Authentication
 
             var result = await _userManager.AddToRoleAsync(user, role);
             if (!result.Succeeded)
-                throw new InvalidOperationException(string.Join("; ", result.Errors.Select(x => x.Description)));
+                throw new ConflictException(string.Join("; ", result.Errors.Select(x => x.Description)));
         }
 
         public async Task RemoveRoleFromUserAsync(Guid userId, string role, CancellationToken cancellationToken)
@@ -53,7 +53,7 @@ namespace OrderFlow.Infrastructure.Authentication
 
             var result = await _userManager.RemoveFromRoleAsync(user, role);
             if (!result.Succeeded)
-                throw new InvalidOperationException(string.Join("; ", result.Errors.Select(x => x.Description)));
+                throw new ConflictException(string.Join("; ", result.Errors.Select(x => x.Description)));
         }
 
         public async Task<IReadOnlyList<AdminUserDto>> GetAllUsersAsync(CancellationToken cancellationToken)

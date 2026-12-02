@@ -158,17 +158,28 @@ namespace OrderFlow.Infrastructure.Identity
                 ValidIssuer = _jwtOptions.Issuer,
                 ValidateIssuerSigningKey = true,
                 IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_jwtOptions.SecretKey)),
+                ValidAlgorithms = new[] { SecurityAlgorithms.HmacSha256 },
                 ValidateLifetime = false
             };
 
             var tokenHandler = new JwtSecurityTokenHandler();
-            var principal = tokenHandler.ValidateToken(token, tokenValidationParameters, out SecurityToken securityToken);
 
-            if (securityToken is not JwtSecurityToken jwtSecurityToken ||
-                !jwtSecurityToken.Header.Alg.Equals(SecurityAlgorithms.HmacSha256, StringComparison.InvariantCultureIgnoreCase))
+            try
+            {
+                var principal = tokenHandler.ValidateToken(token, tokenValidationParameters, out SecurityToken securityToken);
+
+                if (securityToken is not JwtSecurityToken jwtSecurityToken ||
+                    !jwtSecurityToken.Header.Alg.Equals(SecurityAlgorithms.HmacSha256, StringComparison.InvariantCultureIgnoreCase))
+                    return null;
+
+                return principal;
+            }
+            catch (Exception ex) when (ex is SecurityTokenException or ArgumentException)
+            {
+                // Malformed, forged (wrong signature) or wrong issuer/audience: treat it as "not a valid token",
+                // so the caller returns 401 instead of letting the exception become a 400 or 500.
                 return null;
-
-            return principal;
+            }
         }
     }
 }

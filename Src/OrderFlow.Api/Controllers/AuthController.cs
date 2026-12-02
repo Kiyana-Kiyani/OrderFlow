@@ -64,7 +64,11 @@ namespace OrderFlow.Api.Controllers
             var result = await _sender.Send(new LogoutUserCommand(), cancellationToken);
 
             if (!result.Succeeded)
-                return BadRequest(new { Error = result.Error });
+                return Problem(
+                    statusCode: StatusCodes.Status400BadRequest,
+                    title: "Logout Failed",
+                    detail: result.Error,
+                    instance: HttpContext.Request.Path);
             return NoContent();
         }
 
@@ -76,7 +80,11 @@ namespace OrderFlow.Api.Controllers
             var result = await _sender.Send(new RefreshTokenCommand(request.ExpiredToken, request.RefreshToken), cancellationToken);
 
             if (!result.Succeeded)
-                return Unauthorized(result.Error);
+                return Problem(
+                    statusCode: StatusCodes.Status401Unauthorized,
+                    title: "Refresh Failed",
+                    detail: result.Error,
+                    instance: HttpContext.Request.Path);
 
             return Ok(new LoginUserResponse(result.UserId!.Value, result.Token!, result.RefreshToken!));
         }
