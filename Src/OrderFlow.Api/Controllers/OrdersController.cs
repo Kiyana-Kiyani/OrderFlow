@@ -22,6 +22,7 @@ namespace OrderFlow.Api.Controllers
         }
 
         [HttpPost]
+        [Authorize(Roles = "Customer")]
         [ProducesResponseType(typeof(PlaceOrderResponse), StatusCodes.Status201Created)]
         [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
         public async Task<ActionResult<PlaceOrderResponse>> Place([FromBody] PlaceOrderCommand command, CancellationToken cancellationToken)
@@ -49,6 +50,7 @@ namespace OrderFlow.Api.Controllers
         }
 
         [HttpPost("{id:guid}/cancel")]
+        [Authorize(Roles = "Customer")]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
         [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]

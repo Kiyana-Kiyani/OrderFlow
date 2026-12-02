@@ -1,8 +1,12 @@
 ﻿using MassTransit;
 using MediatR;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using OrderFlow.Application.Abstractions;
+using OrderFlow.Application.Abstractions.Authentication;
+using OrderFlow.Application.Common.Exceptions;
+using OrderFlow.Application.Security.Authorization;
 using OrderFlow.Contracts.IntegrationEvents;
 
 namespace OrderFlow.Application.Features.Restaurant.MarkOrderReadyForPickup;
@@ -10,13 +14,18 @@ namespace OrderFlow.Application.Features.Restaurant.MarkOrderReadyForPickup;
 public class MarkOrderReadyForPickupCommandHandler : IRequestHandler<MarkOrderReadyForPickupCommand, MarkOrderReadyForPickupResponse>
 {
     private readonly IApplicationDbContext _dbContext;
+    private readonly ICurrentUser _currentUser;
+    private readonly IAuthorizationService _authorizationService;
     private readonly ILogger<MarkOrderReadyForPickupCommandHandler> _logger;
     private readonly IPublishEndpoint _publishEndpoint;
 
-    public MarkOrderReadyForPickupCommandHandler(IApplicationDbContext dbContext, ILogger<MarkOrderReadyForPickupCommandHandler> logger,
+    public MarkOrderReadyForPickupCommandHandler(IApplicationDbContext dbContext, ICurrentUser currentUser,
+        IAuthorizationService authorizationService, ILogger<MarkOrderReadyForPickupCommandHandler> logger,
         IPublishEndpoint publishEndpoint)
     {
         _dbContext = dbContext;
+        _currentUser = currentUser;
+        _authorizationService = authorizationService;
         _logger = logger;
         _publishEndpoint = publishEndpoint;
     }
@@ -24,66 +33,34 @@ public class MarkOrderReadyForPickupCommandHandler : IRequestHandler<MarkOrderRe
     public async Task<MarkOrderReadyForPickupResponse> Handle(MarkOrderReadyForPickupCommand request, CancellationToken cancellationToken)
     {
         var order = await _dbContext.CustomerOrders
-            .FirstOrDefaultAsync(o => o.Id == request.OrderId, cancellationToken);
-        var restaurant = await _dbContext.Restaurants
-            .FirstOrDefaultAsync(r => r.Id == request.RestaurantId, cancellationToken);
+            .FirstOrDefaultAsync(o => o.Id == request.OrderId, cancellationToken)
+            ?? throw new NotFoundException("Order", request.OrderId);
 
-        if (order is null)
+        // The pickup address comes from the order's own restaurant, never from the request.
+        var restaurant = await _dbContext.Restaurants.AsNoTracking()
+            .FirstOrDefaultAsync(r => r.Id == order.RestaurantId, cancellationToken)
+            ?? throw new NotFoundException("Restaurant", order.RestaurantId);
+
+        var authorization = await _authorizationService.AuthorizeAsync(_currentUser.User, restaurant, new ResourceOwnerRequirement());
+        if (!authorization.Succeeded)
         {
-            _logger.LogWarning("Failed to mark order ready for pickup. Order {OrderId} was not found.", request.OrderId);
-            throw new KeyNotFoundException($"Order with ID {request.OrderId} was not found.");
+            _logger.LogWarning("User {UserId} tried to mark Order {OrderId} of a restaurant they don't own as ready.",
+                _currentUser.UserId, order.Id);
+            throw new ForbiddenException("You can only manage orders of your own restaurant.");
         }
 
-        if (restaurant is null)
-        {
-            _logger.LogWarning("Failed to mark order ready for pickup. Restaurant {RestaurantId} was not found.", request.RestaurantId);
-            throw new KeyNotFoundException($"Restaurant with ID {request.RestaurantId} was not found.");
-        }
+        order.TransitionToReadyForPickup();
 
-        if (_dbContext is DbContext efDbContext)
-        {
+        var integrationEvent = OrderReadyForPickupIntegrationEvent.Create(
+            order.Id, order.RestaurantId, order.RestaurantName, DateTime.UtcNow,
+            restaurant.Address, restaurant.Latitude, restaurant.Longitude,
+            order.CustomerAddress, order.CustomerLatitude, order.CustomerLongitude);
 
-            using var transaction = await efDbContext.Database.BeginTransactionAsync(cancellationToken);
-            try
-            {
-                order.TransitionToReadyForPickup();
+        // With the EF outbox, Publish only adds a row. SaveChanges writes it and the order in one transaction.
+        await _publishEndpoint.Publish(integrationEvent, cancellationToken);
+        await _dbContext.SaveChangesAsync(cancellationToken);
 
-                var integrationEvent = OrderReadyForPickupIntegrationEvent.Create(
-                    order.Id, order.RestaurantId, order.RestaurantName, DateTime.UtcNow,
-                    restaurant.Address, restaurant.Latitude, restaurant.Longitude,
-                    order.CustomerAddress, order.CustomerLatitude, order.CustomerLongitude);
-
-                await _publishEndpoint.Publish(integrationEvent, cancellationToken);
-
-                await _dbContext.SaveChangesAsync(cancellationToken);
-
-                await transaction.CommitAsync(cancellationToken);
-
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "An error occurred while marking order {OrderId} as ready for pickup. Transaction is being rolled back.", order.Id);
-                await transaction.RollbackAsync(cancellationToken);
-                throw;
-            }
-        }
-        else
-        {
-            order.TransitionToReadyForPickup();
-
-            var integrationEvent = OrderReadyForPickupIntegrationEvent.Create(
-                order.Id,
-                order.RestaurantId,
-                order.RestaurantName,
-                DateTime.UtcNow, restaurant.Address, restaurant.Latitude, restaurant.Longitude,
-                order.CustomerAddress, order.CustomerLatitude, order.CustomerLongitude
-                );
-
-            await _publishEndpoint.Publish(integrationEvent, cancellationToken);
-            await _dbContext.SaveChangesAsync(cancellationToken);
-        }
-
-        _logger.LogInformation("Order {OrderId} has been marked as Ready For Pickup and logged successfully.", order.Id);
+        _logger.LogInformation("Order {OrderId} has been marked as Ready For Pickup.", order.Id);
 
         return new MarkOrderReadyForPickupResponse(true);
     }

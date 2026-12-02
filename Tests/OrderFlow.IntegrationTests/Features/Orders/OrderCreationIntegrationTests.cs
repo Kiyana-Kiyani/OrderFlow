@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using OrderFlow.Domain.Entities;
 using OrderFlow.Domain.Enums;
 using OrderFlow.Infrastructure.Persistence;
+using OrderFlow.IntegrationTests.Features.Auth;
 using OrderFlow.IntegrationTests.Fixtures;
 using System.Net;
 using System.Net.Http.Json;
@@ -62,6 +63,7 @@ public class OrderCreationIntegrationTests : BaseIntegrationTest
 
         Client.DefaultRequestHeaders.Remove("X-Test-UserId");
         Client.DefaultRequestHeaders.Add("X-Test-UserId", currentCustomerId.ToString());
+        Client.DefaultRequestHeaders.Add(TestAuthHandler.RoleHeader, "Customer");
 
         // Act 
         var response = await Client.PostAsJsonAsync("/api/v1/orders", createOrderCommand, ct);
@@ -127,6 +129,7 @@ public class OrderCreationIntegrationTests : BaseIntegrationTest
 
         Client.DefaultRequestHeaders.Remove("X-Test-UserId");
         Client.DefaultRequestHeaders.Add("X-Test-UserId", currentCustomerId.ToString());
+        Client.DefaultRequestHeaders.Add(TestAuthHandler.RoleHeader, "Customer");
 
         // Act
         var response = await Client.PostAsJsonAsync("/api/v1/orders", createOrderCommand, ct);
@@ -144,5 +147,23 @@ public class OrderCreationIntegrationTests : BaseIntegrationTest
 
             orderExists.Should().BeFalse("an invalid request must not create an order.");
         }
+    }
+
+    [Theory]
+    [InlineData("Courier")]
+    [InlineData("Owner")]
+    public async Task OrderEndpoints_ShouldReturn403_ForUsersWhoAreNotCustomers(string role)
+    {
+        var ct = TestContext.Current.CancellationToken;
+
+        Client.DefaultRequestHeaders.Remove(TestAuthHandler.RoleHeader);
+        Client.DefaultRequestHeaders.Add(TestAuthHandler.RoleHeader, role);
+
+        var placeResponse = await Client.PostAsJsonAsync("/api/v1/orders", new { RestaurantId = Guid.NewGuid() }, ct);
+        var cancelResponse = await Client.PostAsync($"/api/v1/orders/{Guid.NewGuid()}/cancel", null, ct);
+
+        // The role check runs before validation and before the database, so the request data doesn't matter.
+        placeResponse.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        cancelResponse.StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
 }

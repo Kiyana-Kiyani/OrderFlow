@@ -136,9 +136,9 @@ namespace OrderFlow.Api.Controllers
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
         [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
-        public async Task<IActionResult> MarkReadyForPickup([FromBody] MarkOrderReadyForPickupCommand markOrderReadyForPickupCommand, CancellationToken cancellationToken)
+        public async Task<IActionResult> MarkReadyForPickup([FromRoute] Guid orderId, CancellationToken cancellationToken)
         {
-            await _sender.Send(markOrderReadyForPickupCommand, cancellationToken);
+            await _sender.Send(new MarkOrderReadyForPickupCommand(orderId), cancellationToken);
             return NoContent();
         }
     }
