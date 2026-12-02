@@ -18,18 +18,18 @@ namespace OrderFlow.Application.Features.Orders.PlaceOrder
         private readonly IPublishEndpoint _publishEndpoint;
 
         public PlaceOrderCommandHandler(IApplicationDbContext dbContext, ICurrentUser currentUser,
-           ILogger<PlaceOrderCommandHandler> logger, IPublishEndpoint publishEndpointr)
+           ILogger<PlaceOrderCommandHandler> logger, IPublishEndpoint publishEndpoint)
         {
             _dbContext = dbContext;
             _currentUser = currentUser;
             _logger = logger;
-            _publishEndpoint = publishEndpointr;
+            _publishEndpoint = publishEndpoint;
         }
 
         public async Task<PlaceOrderResponse> Handle(PlaceOrderCommand request, CancellationToken cancellationToken)
         {
-            var restaurant = _dbContext.Restaurants.AsNoTracking()
-                .FirstOrDefault(r => r.Id == request.RestaurantId && r.IsActive);
+            var restaurant = await _dbContext.Restaurants.AsNoTracking()
+                .FirstOrDefaultAsync(r => r.Id == request.RestaurantId && r.IsActive, cancellationToken);
 
             if (restaurant is null)
                 throw new NotFoundException("Restaurant", request.RestaurantId);
@@ -56,7 +56,7 @@ namespace OrderFlow.Application.Features.Orders.PlaceOrder
                 if (menuItemDict.TryGetValue(item.MenuItemId, out var menuItem))
                     order.AddOrderItem(item.Quantity, menuItem.Price, item.MenuItemId, menuItem.Name);
             }
-            await _dbContext.CustomerOrders.AddAsync(order);
+            await _dbContext.CustomerOrders.AddAsync(order, cancellationToken);
             var orderPlaceEvent = OrderPlacedIntegrationEvent.
                    CreateNew(order.Id, order.CustomerUserId, order.RestaurantId, order.TotalAmount);
 

@@ -83,14 +83,19 @@ namespace OrderFlow.Domain.Entities
         {
             if (Status != OrderStatus.Created)
                 throw new OrderStateException("Order items can only be changed while order is in Created status.");
-
-            if (Status == OrderStatus.Cancelled)
-                throw new OrderStateException("Cannot modify a cancelled order.");
         }
         public void MarkPaymentAsSucceeded()
         {
             if (Payment != PaymentStatus.Pending)
                 throw new OrderStateException("Payment is not pending.");
+
+            // The customer cancelled while the payment was still running: keep the order cancelled
+            // and remember that the money must be given back.
+            if (Status == OrderStatus.Cancelled)
+            {
+                Payment = PaymentStatus.RefundRequired;
+                return;
+            }
 
             Payment = PaymentStatus.Succeeded;
         }

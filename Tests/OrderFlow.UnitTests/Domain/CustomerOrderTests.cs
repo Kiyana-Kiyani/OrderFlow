@@ -103,5 +103,29 @@ namespace OrderFlow.UnitTests.Domain
             act.Should().Throw<OrderStateException>()
                 .WithMessage("An order must be ready for pickup before a courier can claim it.");
         }
+
+        [Fact]
+        public void AddOrderItem_ShouldUpdateLineTotalAndTotalAmount_WhenSameMenuItemIsAddedTwice()
+        {
+            // Arrange
+            var order = new CustomerOrder(
+                customerUserId: Guid.NewGuid(),
+                restaurantId: Guid.NewGuid(),
+                restaurantName: "Pizza Place",
+                customerAddress: "Berlin Mitte",
+                customerLatitude: 52.5200,
+                customerLongitude: 13.4050
+            );
+            var pizzaId = Guid.NewGuid();
+
+            order.AddOrderItem(quantity: 2, unitPrice: 10m, menuItemId: pizzaId, menuItemName: "Margherita");
+            order.AddOrderItem(quantity: 3, unitPrice: 10m, menuItemId: pizzaId, menuItemName: "Margherita");
+
+            order.OrderItems.Should().ContainSingle("the same menu item should be merged into one line");
+            var line = order.OrderItems.Single();
+            line.Quantity.Should().Be(5);
+            line.LineTotal.Should().Be(50m, "the line total must follow the new quantity");
+            order.TotalAmount.Should().Be(50m, "the customer must pay for all 5 pizzas");
+        }
     }
 }

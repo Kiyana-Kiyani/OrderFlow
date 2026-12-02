@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using OrderFlow.Application.Abstractions;
 using OrderFlow.Application.Common.Exceptions;
+using OrderFlow.Domain.Enums;
 
 namespace OrderFlow.Application.Features.Orders.UpdatePaymentStatus
 {
@@ -31,12 +32,21 @@ namespace OrderFlow.Application.Features.Orders.UpdatePaymentStatus
             if (request.IsSucceeded)
             {
                 order.MarkPaymentAsSucceeded();
-                _logger.LogInformation("Payment confirmed for Order {OrderId}. Status is ready for kitchen review.", order.Id);
 
-                await _notificationService.NotifyRestaurantOfNewOrderAsync(
-                    order.RestaurantId,
-                    order.Id,
-                    order.TotalAmount);
+                if (order.Payment == PaymentStatus.RefundRequired)
+                {
+                    // Payment is simulated in this project, so the refund is only logged.
+                    _logger.LogWarning("Payment succeeded for cancelled Order {OrderId}. A refund is required.", order.Id);
+                }
+                else
+                {
+                    _logger.LogInformation("Payment confirmed for Order {OrderId}. Status is ready for kitchen review.", order.Id);
+
+                    await _notificationService.NotifyRestaurantOfNewOrderAsync(
+                        order.RestaurantId,
+                        order.Id,
+                        order.TotalAmount);
+                }
             }
             else
             {
