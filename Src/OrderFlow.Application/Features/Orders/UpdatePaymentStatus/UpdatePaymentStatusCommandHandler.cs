@@ -29,32 +29,42 @@ namespace OrderFlow.Application.Features.Orders.UpdatePaymentStatus
             if (order is null)
                 throw new NotFoundException("Order", request.OrderId);
 
-            if (request.IsSucceeded)
+            if (IsAlreadyApplied(order.Payment, request.IsSucceeded))
             {
+                _logger.LogInformation("Duplicate payment result for Order {OrderId} ignored. Payment is already {Payment}.",
+                    order.Id, order.Payment);
+                return;
+            }
+
+            if (request.IsSucceeded)
                 order.MarkPaymentAsSucceeded();
+            else
+                order.MarkPaymentAsFailed();
 
-                if (order.Payment == PaymentStatus.RefundRequired)
-                {
-                    // Payment is simulated in this project, so the refund is only logged.
-                    _logger.LogWarning("Payment succeeded for cancelled Order {OrderId}. A refund is required.", order.Id);
-                }
-                else
-                {
-                    _logger.LogInformation("Payment confirmed for Order {OrderId}. Status is ready for kitchen review.", order.Id);
+            await _dbContext.SaveChangesAsync(cancellationToken);
 
-                    await _notificationService.NotifyRestaurantOfNewOrderAsync(
-                        order.RestaurantId,
-                        order.Id,
-                        order.TotalAmount);
-                }
+            if (order.Payment == PaymentStatus.Succeeded)
+            {
+                _logger.LogInformation("Payment confirmed for Order {OrderId}. Status is ready for kitchen review.", order.Id);
+
+                await _notificationService.NotifyRestaurantOfNewOrderAsync(
+                    order.RestaurantId,
+                    order.Id,
+                    order.TotalAmount);
+            }
+            else if (order.Payment == PaymentStatus.RefundRequired)
+            {
+                _logger.LogWarning("Payment succeeded for cancelled Order {OrderId}. A refund is required.", order.Id);
             }
             else
             {
-                order.MarkPaymentAsFailed();
-                _logger.LogWarning("Payment rejected for Order {OrderId}. System has auto-cancelled the routing context.", order.Id);
+                _logger.LogWarning("Payment rejected for Order {OrderId}. The order was cancelled.", order.Id);
             }
-
-            await _dbContext.SaveChangesAsync(cancellationToken);
         }
+
+        private static bool IsAlreadyApplied(PaymentStatus current, bool isSucceeded) =>
+            isSucceeded
+                ? current is PaymentStatus.Succeeded or PaymentStatus.RefundRequired
+                : current is PaymentStatus.Failed;
     }
 }

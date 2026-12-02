@@ -133,6 +133,12 @@ namespace OrderFlow.Infrastructure.DependencyInjection
 
                        x.SetKebabCaseEndpointNameFormatter();
 
+                       
+                       x.AddConfigureEndpointsCallback((context, name, cfg) =>
+                       {
+                           cfg.UseEntityFrameworkOutbox<ApplicationDbContext>(context);
+                       });
+
                        x.UsingRabbitMq((context, cfg) =>
                        {
                            cfg.Host(rabbitMq["Host"], rabbitMq["VirtualHost"], h =>

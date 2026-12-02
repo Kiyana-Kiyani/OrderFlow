@@ -69,6 +69,62 @@ namespace OrderFlow.UnitTests.Features.Orders
                 Times.Once);
         }
 
+        [Fact]
+        public async Task DuplicatePaymentSucceeded_ShouldBeIgnored_AndNotifyTheRestaurantOnlyOnce()
+        {
+            var ct = TestContext.Current.CancellationToken;
+
+            var order = new CustomerOrder(Guid.NewGuid(), Guid.NewGuid(), "Sushi Bar", "Berlin", 52.5, 13.4);
+            _dbContext.CustomerOrders.Add(order);
+            await _dbContext.SaveChangesAsync(ct);
+
+            // RabbitMQ delivers "at least once", so the same result can arrive twice.
+            await _handler.Handle(new UpdatePaymentStatusCommand(order.Id, IsSucceeded: true), ct);
+            var secondDelivery = () => _handler.Handle(new UpdatePaymentStatusCommand(order.Id, IsSucceeded: true), ct);
+
+            await secondDelivery.Should().NotThrowAsync("a duplicate message must not fault and end in the error queue");
+            _notificationMock.Verify(
+                n => n.NotifyRestaurantOfNewOrderAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<decimal>()),
+                Times.Once);
+        }
+
+        [Fact]
+        public async Task DuplicatePaymentFailed_ShouldBeIgnored()
+        {
+            var ct = TestContext.Current.CancellationToken;
+
+            var order = new CustomerOrder(Guid.NewGuid(), Guid.NewGuid(), "Sushi Bar", "Berlin", 52.5, 13.4);
+            _dbContext.CustomerOrders.Add(order);
+            await _dbContext.SaveChangesAsync(ct);
+
+            await _handler.Handle(new UpdatePaymentStatusCommand(order.Id, IsSucceeded: false), ct);
+            var secondDelivery = () => _handler.Handle(new UpdatePaymentStatusCommand(order.Id, IsSucceeded: false), ct);
+
+            await secondDelivery.Should().NotThrowAsync();
+            (await _dbContext.CustomerOrders.SingleAsync(o => o.Id == order.Id, ct)).Payment.Should().Be(PaymentStatus.Failed);
+        }
+
+        [Fact]
+        public async Task PaymentSucceeded_ShouldNotifyTheRestaurant_OnlyAfterTheOrderIsSaved()
+        {
+            var ct = TestContext.Current.CancellationToken;
+
+            var order = new CustomerOrder(Guid.NewGuid(), Guid.NewGuid(), "Sushi Bar", "Berlin", 52.5, 13.4);
+            _dbContext.CustomerOrders.Add(order);
+            await _dbContext.SaveChangesAsync(ct);
+
+            // If the save fails after the notification, the kitchen sees an order that was never paid.
+            bool? hadUnsavedChanges = null;
+            _notificationMock
+                .Setup(n => n.NotifyRestaurantOfNewOrderAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<decimal>()))
+                .Callback(() => hadUnsavedChanges = _dbContext.ChangeTracker.HasChanges())
+                .Returns(Task.CompletedTask);
+
+            await _handler.Handle(new UpdatePaymentStatusCommand(order.Id, IsSucceeded: true), ct);
+
+            hadUnsavedChanges.Should().BeFalse("the notification must be sent after SaveChanges");
+        }
+
         public async ValueTask DisposeAsync() => await _dbContext.DisposeAsync();
     }
 }

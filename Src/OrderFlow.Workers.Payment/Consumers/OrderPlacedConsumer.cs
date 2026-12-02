@@ -15,8 +15,11 @@ namespace OrderFlow.Worker.Payment.Consumers
         {
             var message = context.Message;
 
-            await Task.Delay(2000);
-            bool paymentSuccess = new Random().Next(1, 100) > 10;
+            // Pretend to call a payment provider. Stop waiting if the worker shuts down.
+            await Task.Delay(2000, context.CancellationToken);
+
+            // Not random: a redelivered message must not give a different result (Succeeded AND Failed).
+            bool paymentSuccess = PaymentSimulator.IsApproved(message.OrderId);
 
             if (paymentSuccess)
             {

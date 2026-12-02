@@ -26,6 +26,10 @@ namespace OrderFlow.IntegrationTests.Fixtures
             Serilog.Log.Logger = new Serilog.LoggerConfiguration().CreateLogger();
             builder.UseEnvironment("Testing");
 
+            // Program.cs reads the Redis address while it registers services (SignalR backplane).
+            // UseSetting is applied that early; ConfigureAppConfiguration below comes too late for it.
+            builder.UseSetting("Redis:ConnectionString", _redisContainer.GetConnectionString());
+
             builder.ConfigureTestServices(services =>
             {
                 var descriptor = services.SingleOrDefault(d => d.ServiceType == typeof(DbContextOptions<ApplicationDbContext>));
@@ -57,8 +61,7 @@ namespace OrderFlow.IntegrationTests.Fixtures
                     { "RabbitMQ:Username", RabbitMqBuilder.DefaultUsername },
                     { "RabbitMQ:Password", RabbitMqBuilder.DefaultPassword },
                     { "ConnectionStrings:Default", _dbContainer.GetConnectionString() },
-                    { "Redis:ConnectionString", _redisContainer.GetConnectionString() },
-                    { "Redis__ConnectionString", _redisContainer.GetConnectionString() }
+                    { "Redis:ConnectionString", _redisContainer.GetConnectionString() }
                 });
             });
 
