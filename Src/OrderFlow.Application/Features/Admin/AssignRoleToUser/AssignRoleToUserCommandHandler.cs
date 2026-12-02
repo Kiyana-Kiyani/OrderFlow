@@ -35,6 +35,8 @@ namespace OrderFlow.Application.Features.Admin.AssignRoleToUser
 
                 await _publisher.Publish(new UserRoleAssignedEvent(request.UserId, request.Role), cancellationToken);
 
+                // Without this, disposing the transaction rolls back the role and the courier profile.
+                await transaction.CommitAsync(cancellationToken);
             }
             catch (Exception ex)
             {
