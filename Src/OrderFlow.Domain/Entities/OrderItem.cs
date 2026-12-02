@@ -1,4 +1,5 @@
-﻿using OrderFlow.Domain.Exceptions.OrderItem;
+﻿using OrderFlow.Domain.Exceptions.MenuItem;
+using OrderFlow.Domain.Exceptions.OrderItem;
 
 namespace OrderFlow.Domain.Entities
 {
@@ -7,7 +8,7 @@ namespace OrderFlow.Domain.Entities
         internal OrderItem(int quantity, decimal unitPrice, Guid menuItemId, string menuItemName, Guid customerOrderId)
         {
             if (quantity <= 0) throw new NegativeOrZeroQuantityException(quantity);
-            if (unitPrice <= 0) throw new NegativeOrZeroQuantityException(unitPrice);
+            if (unitPrice <= 0) throw new NegativeOrZeroPriceException(unitPrice);
             if (menuItemId == Guid.Empty) throw new ArgumentException("Menu item is required.", nameof(menuItemId));
             if (customerOrderId == Guid.Empty) throw new ArgumentException("Customer order is required.", nameof(customerOrderId));
             if (string.IsNullOrWhiteSpace(menuItemName))
