@@ -2,4 +2,5 @@
 
 namespace OrderFlow.Application.Features.Restaurant.MarkOrderReadyForPickup;
 
-public record MarkOrderReadyForPickupCommand(Guid OrderId, Guid RestaurantId) : IRequest<MarkOrderReadyForPickupResponse>;
+// The restaurant is not part of the request: it is always read from the order itself.
+public record MarkOrderReadyForPickupCommand(Guid OrderId) : IRequest<MarkOrderReadyForPickupResponse>;
