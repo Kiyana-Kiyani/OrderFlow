@@ -36,6 +36,7 @@
     <ProjectReference Include="..\..\Src\OrderFlow.Application\OrderFlow.Application.csproj" />
     <ProjectReference Include="..\..\Src\OrderFlow.Domain\OrderFlow.Domain.csproj" />
     <ProjectReference Include="..\..\Src\OrderFlow.Infrastructure\OrderFlow.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\Src\OrderFlow.Workers.Payment\OrderFlow.Worker.Payment.csproj" />
   </ItemGroup>
 
   <ItemGroup>
