@@ -1,80 +1,79 @@
-# OrderFlow: High-Performance Event-Driven Order Management System
+# OrderFlow: Event-Driven Order Management System
 
-OrderFlow is an event-driven, microservices-style backend system built with **.NET 8/9** to manage the lifecycle of real-time orders, restaurant interactions, and courier logistics. The project is designed inside a clean monolithic boundary with decoupled background workers, ensuring eventual consistency and low-latency spatial tracking.
+OrderFlow is a food-delivery style backend built with **.NET 10** to manage the lifecycle of orders, restaurant interactions, and courier logistics. It is a **monolithic API with two event-driven background workers** (Payment and Courier) that communicate over RabbitMQ, giving eventual consistency between order, payment, and delivery steps, and Redis-based courier location tracking.
 
 ##  Architecture & Project Structure
 
-The solution strictly adheres to **Clean Architecture** and **Domain-Driven Design (DDD)** principles, keeping business logic completely isolated from infrastructure dependencies.
+The solution follows **Clean Architecture** and **Domain-Driven Design (DDD)** principles, keeping business logic isolated from infrastructure dependencies.
 
 ~~~text
 OrderFlow/
 ├── Src/
 │   ├── OrderFlow.Domain/          # Aggregate roots, entities, value objects, and domain exceptions
-│   ├── OrderFlow.Application/     # CQRS handlers (MediatR), FluentValidation behaviors, interfaces
+│   ├── OrderFlow.Application/     # MediatR command/query handlers, FluentValidation behaviors, interfaces
 │   ├── OrderFlow.Infrastructure/  # EF Core, ApplicationDbContext, Identity, MassTransit consumers, Redis tracking
-│   ├── OrderFlow.Contracts/       # Integration events and SignalR Hub definitions shared across services
+│   ├── OrderFlow.Contracts/       # Integration events and the SignalR hub shared across projects
 │   ├── OrderFlow.Api/             # REST API controllers, JWT/Refresh token endpoints, global middleware
-│   ├── OrderFlow.Worker.Payment/ # Dedicated background worker for processing order payments
-│   └── OrderFlow.Worker.Courier/  # Dedicated background worker for courier matching and Firebase push notifications
+│   ├── OrderFlow.Workers.Payment/ # Background worker that processes order payments (simulated)
+│   └── OrderFlow.Worker.Courier/  # Background worker for courier matching and push notifications (stub)
 └── Tests/
-    ├── OrderFlow.UnitTests/       # Isolated domain and command handler tests (Moq, XUnit)
-    ├── OrderFlow.IntegrationTests/# Full E2E WebApplicationFactory testing with Testcontainers
-    ├── OrderFlow.Worker.Payment.Tests/
+    ├── OrderFlow.UnitTests/       # Isolated domain and command handler tests (Moq, xUnit)
+    ├── OrderFlow.IntegrationTests/# API tests with WebApplicationFactory and Testcontainers
+    ├── OrderFlow.Workers.Payment.Tests/
     └── OrderFlow.Worker.Courier.Tests/
 ~~~
 
 ### Core Design Patterns Implemented:
-* **CQRS via MediatR:** Strict segregation of read queries and write commands. Pipeline behaviors are utilized to handle cross-cutting concerns like `ValidationBehavior` and `PerformanceBehavior` globally.
+* **CQRS-lite via MediatR:** Commands and queries are separate MediatR requests with their own handlers, sharing one database and EF Core model (no separate read store). Pipeline behaviors handle cross-cutting concerns like `ValidationBehavior` and `PerformanceBehavior` globally.
 * **Rich Domain Models:** Aggregates encapsulate state transitions. For instance, `CustomerOrder` enforces state invariants via domain exceptions rather than allowing primitive property manipulation.
-* **Transactional Outbox Pattern:** Ensures reliable messaging. Integration events generated inside domain boundaries are saved within the same database transaction as business data before being dispatched to the broker.
+* **Transactional Outbox Pattern:** Uses the MassTransit EF Core outbox. Integration events are saved in the same database transaction as business data and dispatched to RabbitMQ afterwards, so a message is never lost or sent for a rolled-back change.
 
 ---
 
 ## Infrastructure & Tech Stack
 
-* **Database Engine:** SQL Server managed via Entity Framework Core with explicit model configurations. Concurrency check mechanisms (`RowVersion`) protect critical database operations.
-* **Message Broker:** **MassTransit** over **RabbitMQ** coordinates async communication between the API, payment processor, and logistics system.
-* **Spatial Tracking & Caching:** **Redis** handles real-time data. It powers low-latency courier location caching via **Redis GeoSearch** parameters for localized assignment.
-* **Real-Time Streaming:** **SignalR** hubs (backed by a customized `OrderHubFilter`) broadcast immediate order status updates directly to clients.
-* **Push Notifications:** The Courier Worker implements a native `FirebasePushNotificationService` to push delivery job alerts to mobile devices.
+* **Database Engine:** SQL Server managed via Entity Framework Core with explicit model configurations. Optimistic concurrency (`RowVersion`) protects critical updates.
+* **Message Broker:** **MassTransit** over **RabbitMQ** coordinates async communication between the API, payment worker, and courier worker.
+* **Spatial Tracking & Caching:** **Redis** stores courier locations and uses **Redis GEO search** to find nearby couriers for assignment.
+* **Real-Time Streaming:** **SignalR** hubs (with an `OrderHubFilter` and a Redis backplane) broadcast order status updates to clients.
+* **Push Notifications:** The Courier Worker sends notifications through an `IPushNotificationService` abstraction. The current `FirebasePushNotificationService` is a **stub that only logs**; real Firebase Cloud Messaging is not integrated yet.
+* **Logging:** Serilog with Seq for structured logs.
 
 ---
 
 ##  Core Subsystems & Event Flows
 
 ### 1. Order Lifecycle & Payment
-* The client triggers `PlaceOrderCommand`. An integration event `OrderPlacedIntegrationEvent` is published via the outbox layer.
-* **`OrderFlow.Workers.Payment`** consumes the event, processes the charge, and publishes either a `PaymentSucceededIntegrationEvent` or `PaymentFailedIntegrationEvent`.
-* **`OrderFlow.Infrastructure`** consumers pick up the results to update the order state, triggering SignalR broadcasts to update the UI instantly.
+* The client triggers `PlaceOrderCommand`. An integration event `OrderPlacedIntegrationEvent` is published via the outbox.
+* **`OrderFlow.Workers.Payment`** consumes the event, simulates the charge, and publishes either a `PaymentSucceededIntegrationEvent` or `PaymentFailedIntegrationEvent`.
+* **`OrderFlow.Infrastructure`** consumers pick up the results to update the order state, triggering SignalR broadcasts to update the UI.
 
 ### 2. Restaurant Delivery Prep
 * Restaurant owners interact with endpoints like `StartPreparingOrder` and `MarkOrderReadyForPickup`.
-* Transitioning an order to a ready state automatically publishes an `OrderReadyForPickupIntegrationEvent`.
+* Transitioning an order to a ready state publishes an `OrderReadyForPickupIntegrationEvent`.
 
 ### 3. Courier Logistics & Spatial Tracking
-* **`OrderFlow.Worker.Courier`** catches ready orders. It looks up nearby delivery agents using spatial queries (`ICourierTrackerService`) and pushes dispatch invites via Firebase.
-* Couriers constantly push telemetry via the `UpdateLocationCommand`, updating the system's live coordinate matrix in Redis.
+* **`OrderFlow.Worker.Courier`** consumes ready orders. It looks up nearby couriers using Redis GEO queries (`ICourierTrackerService`) and sends dispatch invites through the push notification abstraction (currently a logging stub).
+* Couriers send their position via the `UpdateLocationCommand`, which updates their location in Redis.
 
 ---
 
 ##  Identity & Security Pipeline
 
-* **Role-Based Access Control (RBAC):** Built on ASP.NET Core Identity (`AppIdentityUser`), establishing rigid operational lanes for `Admin`, `RestaurantOwner`, `Courier`, and `Customer`.
-* **JWT Authentication:** Features a resilient auth system executing strict **Refresh Token rotation** logic to prevent token hijacking.
-* **Resource-Level Authorization:** Custom authorization handlers (e.g., `RestaurantOwnerAuthorizationHandler`) guarantee users can only modify data assets they legitimately own.
+* **Role-Based Access Control (RBAC):** Built on ASP.NET Core Identity (`AppIdentityUser`), with four roles: `Admin`, `Owner` (restaurant owner), `Courier`, and `Customer`.
+* **JWT Authentication:** Short-lived access tokens plus **refresh token rotation**: each refresh issues a new refresh token and invalidates the old one.
+* **Resource-Level Authorization:** Custom authorization handlers (e.g., `RestaurantOwnerAuthorizationHandler`) ensure owners can only modify their own restaurant's data.
 
 ---
 
 ##  Automated Testing Strategy
 
-The solution features a rigorous testing matrix designed to keep the main development and branch pipelines highly stable.
-
-* **Unit Testing:** Focuses on business rules, validation structures, and handler flows using `XUnit`, `Moq`, and `FluentAssertions`.
-* **Integration Testing (Testcontainers):** Spins up completely isolated, real Docker containers for **SQL Server**, **Redis**, and **RabbitMQ** on the fly. This ensures integration logic is verified against actual running software rather than relying on brittle in-memory substitutes.
-* **Deterministic CI Execution:** To prevent race conditions or threading crashes over static loggers (such as Serilog bootstrap components), the project's GitHub Actions configuration (`ci.yml`) is customized to run testing sub-suites sequentially:
+* **Unit Testing:** Focuses on business rules, validation, and handler flows using xUnit v3, Moq, and FluentAssertions.
+* **Integration Testing (Testcontainers):** Spins up real Docker containers for **SQL Server**, **Redis**, and **RabbitMQ**, so integration logic is verified against real infrastructure rather than in-memory substitutes.
+* **CI (GitHub Actions):** `.github/workflows/github-ci-cd.yml` calls the reusable `.github/workflows/build-test.yml`, which builds the solution and runs each test project as a separate, sequential step (this avoids conflicts over Serilog's static bootstrap logger). Docker images for the API and both workers are built and pushed to GHCR only on pushes to `master`.
   ~~~bash
-  # Executed automatically via .github/workflows/ci.yml
-  dotnet test OrderFlow.sln --configuration Release
+  # Run all tests locally (Docker Desktop must be running for Testcontainers)
+  dotnet test OrderFlow.sln
   ~~~
 
 ---
@@ -82,11 +81,11 @@ The solution features a rigorous testing matrix designed to keep the main develo
 ##  Local Development Setup
 
 ### Prerequisites
-* .NET  9 SDK
+* .NET 10 SDK
 * Docker / Docker Desktop
 
 ### 1. Environment Configuration (.env)
-OrderFlow relies on environment variables for sensitive configurations. Before starting the application, create a `.env` file in the root directory (based on the provided `.env.example`) and populate the following values:
+OrderFlow relies on environment variables for sensitive configuration. Before starting the application, create a `.env` file in the root directory (based on the provided `.env.example`) and populate the following values:
 
 ~~~env
 # Database & Infrastructure Default Password
@@ -117,13 +116,13 @@ docker-compose up -d
 ~~~
 
 ### 3. Apply Migrations & Seed Data
-Database schemas and system roles are populated automatically on startup by the `IdentityDataSeeder`. If manual migrations are needed:
-bash
+In the **Development** environment, the API applies EF Core migrations and seeds the system roles and admin user (`IdentityDataSeeder`) automatically on startup. To apply migrations manually:
+~~~bash
 dotnet ef database update --project Src/OrderFlow.Infrastructure --startup-project Src/OrderFlow.Api
 ~~~
 
 ### 4. Run the System
-You can start individual elements manually or run the solution through your IDE (Visual Studio / Rider) using the provided `docker-compose.dcproj` configuration:
+You can start individual projects manually or run the solution through your IDE (Visual Studio / Rider) using the provided `docker-compose.dcproj` configuration:
 ~~~bash
 dotnet run --project Src/OrderFlow.Api/OrderFlow.Api.csproj
 ~~~
