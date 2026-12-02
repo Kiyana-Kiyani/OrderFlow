@@ -4,7 +4,7 @@ using System.Diagnostics;
 
 namespace OrderFlow.Application.Behaviors
 {
-    public class PerformanceBehavior<TRequest, TResponse> : IPipelineBehavior<TRequest, TResponse> where TRequest : IRequest
+    public class PerformanceBehavior<TRequest, TResponse> : IPipelineBehavior<TRequest, TResponse> where TRequest : notnull
     {
         private readonly Stopwatch _timer;
         private readonly ILogger<TRequest> _logger;
@@ -27,8 +27,6 @@ namespace OrderFlow.Application.Behaviors
             {
                 var requestName = typeof(TRequest).Name;
 
-                // Log only the request type, never the request body: commands like Login and RefreshToken
-                // carry passwords and tokens that must not end up in logs.
                 _logger.LogWarning(
                     "OrderFlow Long Running Request: {Name} ({ElapsedMilliseconds} milliseconds)",
                     requestName, elapsedMilliseconds);
