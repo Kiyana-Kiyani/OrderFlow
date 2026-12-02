@@ -2,6 +2,7 @@ using FluentAssertions;
 using FluentValidation;
 using FluentValidation.Results;
 using Microsoft.AspNetCore.Http;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using OrderFlow.Api.Middleware;
 using OrderFlow.Application.Common.Exceptions;
@@ -52,6 +53,20 @@ public class GlobalExceptionMiddlewareTests
 
         conflictStatus.Should().Be(StatusCodes.Status409Conflict);
         conflictBody.GetProperty("detail").GetString().Should().Be("Order was already taken.");
+    }
+
+    [Fact]
+    public async Task ConcurrencyConflict_ShouldReturn409_WithSafeMessage()
+    {
+        // Two users changed the same order at the same time; the RowVersion check rejected the second save.
+        // That is a normal conflict the client can fix by reloading, not a server crash.
+        var exception = new DbUpdateConcurrencyException(SecretDetail);
+
+        var (status, body) = await InvokeMiddlewareAsync(exception);
+
+        status.Should().Be(StatusCodes.Status409Conflict);
+        body.GetRawText().Should().NotContain(SecretDetail);
+        body.GetProperty("detail").GetString().Should().Contain("changed");
     }
 
     [Fact]

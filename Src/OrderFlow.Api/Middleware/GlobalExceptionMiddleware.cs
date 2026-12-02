@@ -1,5 +1,6 @@
 ﻿using FluentValidation;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using OrderFlow.Application.Common.Exceptions;
 using OrderFlow.Domain.Exceptions;
 
@@ -70,6 +71,10 @@ namespace OrderFlow.Api.Middleware
             NotFoundException => Problem(StatusCodes.Status404NotFound, "Not Found", ex.Message),
             ConflictException => Problem(StatusCodes.Status409Conflict, "Conflict", ex.Message),
             ForbiddenException => Problem(StatusCodes.Status403Forbidden, "Forbidden", ex.Message),
+
+            // Optimistic concurrency: someone else saved the same row first (RowVersion changed).
+            DbUpdateConcurrencyException => Problem(StatusCodes.Status409Conflict, "Conflict",
+                "The data was changed by someone else. Reload and try again."),
 
             // Framework exceptions: .NET and libraries also throw these, and their messages can contain
             // internal details (connection strings, table names, keys). Never send their message to the client.
