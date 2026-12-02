@@ -17,7 +17,8 @@ namespace OrderFlow.Application.Features.Couriers.GetAvailableJobs
         public async Task<IReadOnlyList<AvailableJobDto>> Handle(GetAvailableJobsQuery request, CancellationToken cancellationToken)
         {
             var availableJobs = await _dbContext.CustomerOrders
-                .Where(o => o.Status == OrderStatus.ReadyForPickup)
+                // Ready, and not already accepted by another courier.
+                .Where(o => o.Status == OrderStatus.ReadyForPickup && o.CourierUserId == Guid.Empty)
                 .OrderBy(o => o.CreatedAt)
                 .Select(x => new AvailableJobDto(
                     x.Id,
