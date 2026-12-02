@@ -36,6 +36,7 @@ namespace OrderFlow.Domain.Entities
                 throw new NegativeOrZeroQuantityException(quantity);
 
             Quantity = quantity;
+            LineTotal = quantity * UnitPrice;
         }
 
     }
