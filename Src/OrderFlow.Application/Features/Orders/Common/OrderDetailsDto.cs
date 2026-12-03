@@ -8,8 +8,13 @@ namespace OrderFlow.Application.Features.Orders.Common
         Guid RestaurantId,
         string RestaurantName,
         OrderStatus Status,
+        PaymentStatus Payment,
         decimal TotalAmount,
         DateTime CreatedAtUtc,
+        string CustomerAddress,
+        double CustomerLatitude,
+        double CustomerLongitude,
+        Guid? CourierUserId,
         IReadOnlyList<OrderItemDto> Items
     );
 }

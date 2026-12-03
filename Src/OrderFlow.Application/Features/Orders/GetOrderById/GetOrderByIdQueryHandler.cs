@@ -20,31 +20,43 @@ namespace OrderFlow.Application.Features.Orders.GetOrderById
 
         public async Task<OrderDetailsDto> Handle(GetOrderByIdQuery request, CancellationToken cancellationToken)
         {
-            var order = await _dbContext.CustomerOrders
-                .Where(o => o.CustomerUserId == _currentUser.UserId && o.Id == request.OrderId)
+            var order = await _dbContext.CustomerOrders.AsNoTracking()
+                .Where(o => o.Id == request.OrderId)
                 .Select(x => new OrderDetailsDto(
                     x.Id,
                     x.CustomerUserId,
                     x.RestaurantId,
                     x.RestaurantName,
                     x.Status,
+                    x.Payment,
                     x.TotalAmount,
                     x.CreatedAt,
+                    x.CustomerAddress,
+                    x.CustomerLatitude,
+                    x.CustomerLongitude,
+                    x.CourierUserId == Guid.Empty ? null : x.CourierUserId,
                     x.OrderItems.Select(i => new OrderItemDto(
                         i.MenuItemId,
                         i.MenuItemName,
                         i.Quantity,
                         i.UnitPrice,
-                        i.LineTotal
-                       )).ToList()
-                  ))
-                 .FirstOrDefaultAsync(cancellationToken);
+                        i.LineTotal)).ToList()))
+                .FirstOrDefaultAsync(cancellationToken);
 
-            if (order is null)
+            if (order is null || !await CanSeeAsync(order, cancellationToken))
                 throw new NotFoundException("Order", request.OrderId);
 
             return order;
+        }
+        private async Task<bool> CanSeeAsync(OrderDetailsDto order, CancellationToken cancellationToken)
+        {
+            var userId = _currentUser.UserId;
 
+            if (order.CustomerUserId == userId || order.CourierUserId == userId || _currentUser.Roles.Contains("Admin"))
+                return true;
+
+            return await _dbContext.Restaurants
+                .AnyAsync(r => r.Id == order.RestaurantId && r.OwnerUserId == userId, cancellationToken);
         }
     }
 }
