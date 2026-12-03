@@ -58,7 +58,7 @@ namespace OrderFlow.Application.Features.Restaurant.RejectOrder
                 ? "The restaurant could not accept your order. Your money will be refunded."
                 : $"The restaurant could not accept your order: {request.Reason.Trim()}. Your money will be refunded.";
 
-            await _notificationService.NotifyCustomerOfOrderStatusAsync(order.CustomerUserId, order.Id, order.Status.ToString(), message);
+            await _notificationService.NotifyCustomerOfOrderStatusAsync(order.CustomerUserId, order.Id, order.Status, message);
         }
     }
 }

@@ -1,6 +1,7 @@
 ﻿using MassTransit;
 using OrderFlow.Application.Abstractions;
 using OrderFlow.Contracts.IntegrationEvents;
+using OrderFlow.Domain.Enums;
 
 namespace OrderFlow.Infrastructure.Consumers
 {
@@ -20,8 +21,8 @@ namespace OrderFlow.Infrastructure.Consumers
             await _notificationService.NotifyCustomerOfOrderStatusAsync(
                 customerId: message.CustomerId,
                 orderId: message.OrderId,
-                status: "InTransit",
-                message: "Courier is on the way.");
+                status: OrderStatus.OutForDelivery,
+                message: "Your courier picked up the order and is on the way to you.");
         }
     }
 }
