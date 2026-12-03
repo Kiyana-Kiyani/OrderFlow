@@ -1,7 +1,9 @@
 ﻿using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using OrderFlow.Api.Contracts.Auth;
+using OrderFlow.Api.Security;
 using OrderFlow.Application.Features.Auth.GetCurrentUser;
 using OrderFlow.Application.Features.Auth.Login;
 using OrderFlow.Application.Features.Auth.Logout;
@@ -22,6 +24,7 @@ namespace OrderFlow.Api.Controllers
         }
 
         [HttpPost("register")]
+        [EnableRateLimiting(RateLimitingSetup.AuthPolicy)]
         [ProducesResponseType(typeof(RegisterUserResponse), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         public async Task<IActionResult> Register([FromBody] RegisterUserCommand command, CancellationToken cancellationToken)
@@ -38,6 +41,7 @@ namespace OrderFlow.Api.Controllers
         }
 
         [HttpPost("login")]
+        [EnableRateLimiting(RateLimitingSetup.AuthPolicy)]
         [ProducesResponseType(typeof(LoginUserResponse), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -83,6 +87,7 @@ namespace OrderFlow.Api.Controllers
         }
 
         [HttpPost("refresh")]
+        [EnableRateLimiting(RateLimitingSetup.AuthPolicy)]
         [ProducesResponseType(typeof(LoginUserResponse), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         public async Task<IActionResult> Refresh([FromBody] RefreshTokenRequest request, CancellationToken cancellationToken)

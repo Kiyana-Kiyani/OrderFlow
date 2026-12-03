@@ -3,6 +3,7 @@ using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Options;
 using Microsoft.OpenApi.Models;
 using OrderFlow.Api.Middleware;
+using OrderFlow.Api.Security;
 using OrderFlow.Api.Swagger;
 using OrderFlow.Application;
 using OrderFlow.Contracts.Hubs;
@@ -10,6 +11,7 @@ using OrderFlow.Infrastructure.Authentication;
 using OrderFlow.Infrastructure.DependencyInjection;
 using OrderFlow.Infrastructure.Persistence.Seed;
 using Serilog;
+using Serilog.Events;
 using System.Text.Json.Serialization;
 
 namespace OrderFlow.Api
@@ -33,6 +35,8 @@ namespace OrderFlow.Api
                 {
                     configuration
                         .MinimumLevel.Information()
+                        .ReadFrom.Configuration(context.Configuration)
+                        .MinimumLevel.Override("Microsoft.AspNetCore.Hosting.Diagnostics", LogEventLevel.Warning)
                         .Enrich.FromLogContext()
                         .Enrich.WithProperty("Application", "OrderApi")
                         .ReadFrom.Services(services)
@@ -86,16 +90,9 @@ namespace OrderFlow.Api
                         failureStatus: HealthStatus.Unhealthy,
                         name: "sqlserver",
                         tags: new[] { "ready" });
-                builder.Services.AddCors(options =>
-                {
-                    options.AddPolicy("AllowSignalR", policy =>
-                    {
-                        policy.SetIsOriginAllowed(_ => true)
-                              .AllowAnyHeader()
-                              .AllowAnyMethod()
-                              .AllowCredentials();
-                    });
-                });
+                builder.Services.AddFrontendCors(builder.Configuration);
+                builder.Services.AddAuthRateLimiting(builder.Configuration);
+
                 var app = builder.Build();
 
                 app.UseMiddleware<GlobalExceptionMiddleware>();
@@ -116,13 +113,14 @@ namespace OrderFlow.Api
                     app.UseSwaggerUI();
                 }
 
-                app.UseCors("AllowSignalR");
+                app.UseCors(CorsSetup.PolicyName);
                 app.UseHttpsRedirection();
                 app.UseAuthentication();
                 app.UseAuthorization();
+                app.UseRateLimiter();
                 app.MapControllers();
 
-                app.MapHub<OrderHub>("/hubs/orders");
+                app.MapHub<OrderHub>("/hubs/orders").RequireAuthorization();
 
 
                 app.MapHealthChecks("/health/live", new HealthCheckOptions
