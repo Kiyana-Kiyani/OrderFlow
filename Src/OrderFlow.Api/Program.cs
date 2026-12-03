@@ -1,13 +1,13 @@
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
+using Microsoft.Extensions.Options;
 using Microsoft.OpenApi.Models;
 using OrderFlow.Api.Middleware;
 using OrderFlow.Api.Swagger;
 using OrderFlow.Application;
 using OrderFlow.Contracts.Hubs;
+using OrderFlow.Infrastructure.Authentication;
 using OrderFlow.Infrastructure.DependencyInjection;
-using OrderFlow.Infrastructure.Persistence;
 using OrderFlow.Infrastructure.Persistence.Seed;
 using Serilog;
 using System.Text.Json.Serialization;
@@ -29,13 +29,19 @@ namespace OrderFlow.Api
 
                 var builder = WebApplication.CreateBuilder(args);
 
-                builder.Host.UseSerilog((context, services, configuration) => configuration
+                builder.Host.UseSerilog((context, services, configuration) =>
+                {
+                    configuration
                         .MinimumLevel.Information()
                         .Enrich.FromLogContext()
                         .Enrich.WithProperty("Application", "OrderApi")
                         .ReadFrom.Services(services)
-                        .WriteTo.Console()
-                        .WriteTo.Seq(context.Configuration["Seq:Url"]!));
+                        .WriteTo.Console();
+
+                    var seqUrl = context.Configuration["Seq:Url"];
+                    if (!string.IsNullOrWhiteSpace(seqUrl))
+                        configuration.WriteTo.Seq(seqUrl);
+                });
 
                 builder.Services.AddInfrastructure(builder.Configuration);
 
@@ -96,33 +102,18 @@ namespace OrderFlow.Api
 
                 app.UseSerilogRequestLogging();
 
-                using (var scope = app.Services.CreateScope())
-                {
-                    var dbContext = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-                    if (app.Environment.IsDevelopment())
-                    {
-                        dbContext.Database.Migrate();
-                    }
-                }
+                _ = app.Services.GetRequiredService<IOptions<JwtOptions>>().Value;
+
+                var seedOptions = app.Configuration.GetSection(SeedOptions.SectionName).Get<SeedOptions>() ?? new SeedOptions();
+                await DatabaseInitializer.InitializeAsync(
+                    app.Services,
+                    migrateDatabase: app.Configuration.GetValue<bool>("Database:MigrateOnStartup"),
+                    seedOptions);
 
                 if (app.Environment.IsDevelopment())
                 {
                     app.UseSwagger();
                     app.UseSwaggerUI();
-
-                    await IdentityDataSeeder.RoleSeederAsync(app.Services);
-                    await IdentityDataSeeder.AdminSeederAsync(app.Services);
-                }
-                if (app.Environment.IsEnvironment("Testing"))
-                {
-                    using (var scope = app.Services.CreateScope())
-                    {
-                        var dbContext = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-                        await dbContext.Database.MigrateAsync();
-                    }
-
-                    await IdentityDataSeeder.RoleSeederAsync(app.Services);
-                    await IdentityDataSeeder.AdminSeederAsync(app.Services);
                 }
 
                 app.UseCors("AllowSignalR");
