@@ -4,6 +4,8 @@ using Microsoft.AspNetCore.Mvc;
 using OrderFlow.Application.Features.Couriers.AcceptDelivery;
 using OrderFlow.Application.Features.Couriers.CompleteDelivery;
 using OrderFlow.Application.Features.Couriers.GetAvailableJobs;
+using OrderFlow.Application.Features.Couriers.GetMyCourierProfile;
+using OrderFlow.Application.Features.Couriers.GetMyDeliveries;
 using OrderFlow.Application.Features.Couriers.PickupOrder;
 using OrderFlow.Application.Features.Couriers.ToggleAvailability;
 using OrderFlow.Application.Features.Couriers.UpdateLocation;
@@ -38,6 +40,21 @@ public class CouriersController : ControllerBase
     {
         var response = await _sender.Send(new GetAvailableJobsQuery(), cancellationToken);
         return Ok(response);
+    }
+
+    [HttpGet("me")]
+    [ProducesResponseType(typeof(CourierProfileDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<CourierProfileDto>> GetMe(CancellationToken cancellationToken)
+    {
+        return Ok(await _sender.Send(new GetMyCourierProfileQuery(), cancellationToken));
+    }
+
+    [HttpGet("me/deliveries")]
+    [ProducesResponseType(typeof(IEnumerable<DeliveryDto>), StatusCodes.Status200OK)]
+    public async Task<ActionResult<IEnumerable<DeliveryDto>>> GetMyDeliveries(CancellationToken cancellationToken)
+    {
+        return Ok(await _sender.Send(new GetMyDeliveriesQuery(), cancellationToken));
     }
 
     [HttpPost("orders/{orderId:guid}/accept")]
