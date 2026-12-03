@@ -10,6 +10,7 @@ namespace OrderFlow.UnitTests.Features.Couriers
     {
         private readonly ApplicationDbContext _dbContext;
         private readonly GetAvailableJobsQueryHandler _handler;
+        private readonly OrderFlow.Domain.Entities.Restaurant _restaurant = new(Guid.NewGuid(), "Taco Place", "Berlin Neukölln 1", 52.48, 13.43);
 
         public GetAvailableJobsQueryHandlerTests()
         {
@@ -18,6 +19,7 @@ namespace OrderFlow.UnitTests.Features.Couriers
                 .Options;
 
             _dbContext = new ApplicationDbContext(options);
+            _dbContext.Restaurants.Add(_restaurant);
             _handler = new GetAvailableJobsQueryHandler(_dbContext);
         }
 
@@ -41,9 +43,25 @@ namespace OrderFlow.UnitTests.Features.Couriers
             jobs.Select(j => j.OrderId).Should().Equal(freeOrder.Id);
         }
 
-        private static CustomerOrder ReadyOrder()
+        [Fact]
+        public async Task Handle_ShouldInclude_PickupAndDeliveryAddresses()
         {
-            var order = new CustomerOrder(Guid.NewGuid(), Guid.NewGuid(), "Taco Place", "Berlin", 52.5, 13.4);
+            var ct = TestContext.Current.CancellationToken;
+
+            var order = ReadyOrder();
+            _dbContext.CustomerOrders.Add(order);
+            await _dbContext.SaveChangesAsync(ct);
+
+            var job = (await _handler.Handle(new GetAvailableJobsQuery(), ct)).Single();
+
+            // A courier needs both addresses to decide whether to take the job.
+            job.RestaurantAddress.Should().Be(_restaurant.Address);
+            job.CustomerAddress.Should().Be(order.CustomerAddress);
+        }
+
+        private CustomerOrder ReadyOrder()
+        {
+            var order = new CustomerOrder(Guid.NewGuid(), _restaurant.Id, _restaurant.Name, "Berlin Mitte 5", 52.5, 13.4);
             order.AddOrderItem(1, 8m, Guid.NewGuid(), "Taco");
             order.MarkPaymentAsSucceeded();
             order.StartPreparing();
