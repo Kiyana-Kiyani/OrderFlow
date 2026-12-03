@@ -61,6 +61,22 @@ public class OrderReadEndpointsTests : BaseIntegrationTest
     }
 
     [Fact]
+    public async Task OrderDetails_ShouldSendTimesAsUtc_WithTheZSuffix()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var customerId = Guid.NewGuid();
+        var order = NewOrder(customerId);
+        order.MarkPaymentAsSucceeded();
+        await SeedAsync(order);
+
+        ActAs(customerId, "Customer");
+        using var json = await ReadJsonAsync(await Client.GetAsync($"/api/v1/orders/{order.Id}", ct), ct);
+
+        json.RootElement.GetProperty("createdAtUtc").GetString().Should().EndWith("Z");
+        json.RootElement.GetProperty("timeline").GetProperty("paidAtUtc").GetString().Should().EndWith("Z");
+    }
+
+    [Fact]
     public async Task OrderDetails_ShouldBeVisible_ToTheRestaurantOwner_AndTheAssignedCourier()
     {
         var ct = TestContext.Current.CancellationToken;
