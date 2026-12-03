@@ -31,10 +31,25 @@ namespace OrderFlow.IntegrationTests.Fixtures
             _sender = _scope.ServiceProvider.GetRequiredService<ISender>();
         }
 
+        protected void ActAs(Guid userId, string role)
+        {
+            Client.DefaultRequestHeaders.Remove(Features.Auth.TestAuthHandler.UserIdHeader);
+            Client.DefaultRequestHeaders.Remove(Features.Auth.TestAuthHandler.RoleHeader);
+            Client.DefaultRequestHeaders.Add(Features.Auth.TestAuthHandler.UserIdHeader, userId.ToString());
+            Client.DefaultRequestHeaders.Add(Features.Auth.TestAuthHandler.RoleHeader, role);
+        }
+
+        protected async Task SeedAsync(params object[] entities)
+        {
+            using var scope = Factory.Services.CreateScope();
+            var dbContext = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            dbContext.AddRange(entities);
+            await dbContext.SaveChangesAsync();
+        }
+
         public async ValueTask InitializeAsync()
         {
-            // Each test gets its own connection. Before, all tests shared one DbContext from the root
-            // provider, so one failed reset left the connection open and broke the next test too.
+           
             var connectionString = _scope.ServiceProvider.GetRequiredService<ApplicationDbContext>()
                 .Database.GetConnectionString();
 
@@ -60,9 +75,6 @@ namespace OrderFlow.IntegrationTests.Fixtures
             }
         }
 
-        // MassTransit's outbox and inbox services work on their tables in the background.
-        // Deleting all rows at the same time can deadlock. SQL Server then cancels one side and
-        // says "Rerun the transaction", so we do exactly that.
         private async Task ResetDatabaseAsync()
         {
             for (var attempt = 1; ; attempt++)

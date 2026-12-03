@@ -409,6 +409,14 @@ namespace OrderFlow.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("CourierUserId", "Status");
+
+                    b.HasIndex("CustomerUserId", "CreatedAt");
+
+                    b.HasIndex("RestaurantId", "CreatedAt");
+
+                    b.HasIndex("Status", "CourierUserId");
+
                     b.ToTable("CustomerOrders");
                 });
 
@@ -512,6 +520,8 @@ namespace OrderFlow.Infrastructure.Migrations
                         .HasColumnType("uniqueidentifier");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("OwnerUserId");
 
                     b.ToTable("Restaurants");
                 });

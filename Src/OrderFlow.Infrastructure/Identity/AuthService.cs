@@ -95,7 +95,7 @@ namespace OrderFlow.Infrastructure.Identity
             var roles = await _userManager.GetRolesAsync(user);
             var customClaims = await BuildCustomClaimsAsync(user.Id, roles);
 
-            var token = _jwtTokenGenerator.GenerateToken(user.Id, user.NormalizedEmail!, roles, customClaims);
+            var token = _jwtTokenGenerator.GenerateToken(user.Id, user.Email!, roles, customClaims);
 
             var refreshToken = _jwtTokenGenerator.GenerateRefreshToken();
             user.RefreshToken = refreshToken;
@@ -122,7 +122,7 @@ namespace OrderFlow.Infrastructure.Identity
             var roles = await _userManager.GetRolesAsync(user);
             var customClaims = await BuildCustomClaimsAsync(user.Id, roles);
             // Same claims as login, so an owner keeps their RestaurantId (and their SignalR group) after a refresh.
-            var newAccessToken = _jwtTokenGenerator.GenerateToken(user.Id, user.NormalizedEmail!, roles, customClaims);
+            var newAccessToken = _jwtTokenGenerator.GenerateToken(user.Id, user.Email!, roles, customClaims);
             var newRefreshToken = _jwtTokenGenerator.GenerateRefreshToken();
 
             user.RefreshToken = newRefreshToken;
