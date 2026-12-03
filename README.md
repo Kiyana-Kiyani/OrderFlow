@@ -58,7 +58,7 @@ OrderFlow/
 
 ### 4. Live Updates (SignalR hub contract)
 
-Connect to **`/hubs/orders?access_token=<JWT>`**. The server puts the connection into groups based on the token's roles, so a client only receives its own events.
+Connect to **`/hubs/orders?access_token=<JWT>`**. Anonymous connections are rejected (401). The server puts the connection into groups based on the token's roles, so a client only receives its own events. An owner joins the group of **every** restaurant they own (read from the database when they connect).
 
 | Role | Group | Event | Payload |
 |---|---|---|---|
@@ -91,6 +91,9 @@ Live messages are **best effort**. They are sent only after the change is saved,
 * **Role-Based Access Control (RBAC):** Built on ASP.NET Core Identity (`AppIdentityUser`), with four roles: `Admin`, `Owner` (restaurant owner), `Courier`, and `Customer`.
 * **JWT Authentication:** Short-lived access tokens plus **refresh token rotation**: each refresh issues a new refresh token and invalidates the old one.
 * **Resource-Level Authorization:** Custom authorization handlers (e.g., `RestaurantOwnerAuthorizationHandler`) ensure owners can only modify their own restaurant's data.
+* **Login protection:** passwords need at least 8 characters (upper, lower, digit). After 5 wrong passwords the account is locked for 15 minutes. Login, register and refresh are rate limited per IP address (`RateLimiting:Auth`, default 10 requests per 60 seconds, then `429`).
+* **CORS:** only the origins in `Cors:AllowedOrigins` may call the API from a browser (Development: `http://localhost:5173`).
+* **No tokens in logs:** SignalR sends the JWT in the URL, so the logger that writes full URLs is turned down; request logging keeps only the path.
 
 ---
 
@@ -128,6 +131,7 @@ SeedAdminEmail=admin@orderflow.local
 SeedAdminPassword=             # first admin, created at startup (empty = skip)
 SeedDemoData=false             # true = demo users, restaurants and menus
 SeedDemoPassword=              # password for all demo users
+CorsAllowedOrigin=http://localhost:5173  # the frontend's URL
 ~~~
 
 The API checks the JWT settings at startup and stops with a clear message if they are invalid (for example a short secret key).
