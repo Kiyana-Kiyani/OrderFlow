@@ -18,3 +18,6 @@ services:
     volumes:
       - ${APPDATA}/Microsoft/UserSecrets:/home/app/.microsoft/usersecrets:ro
       - ${APPDATA}/Microsoft/UserSecrets:/root/.microsoft/usersecrets:ro
+  orderflow.workers.courier:
+    environment:
+      - DOTNET_ENVIRONMENT=Development

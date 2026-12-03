@@ -19,12 +19,17 @@ namespace OrderFlow.Worker.Courier
             var redis = builder.Configuration.GetSection("Redis");
             var seq = builder.Configuration.GetSection("Seq");
 
-            builder.Services.AddSerilog((services, configuration) => configuration
-                .ReadFrom.Configuration(builder.Configuration)
-                .Enrich.FromLogContext()
-                .Enrich.WithProperty("Application", "CourierWorker")
-                .WriteTo.Console()
-                .WriteTo.Seq(seq["Url"]!));
+            builder.Services.AddSerilog((services, configuration) =>
+            {
+                configuration
+                    .ReadFrom.Configuration(builder.Configuration)
+                    .Enrich.FromLogContext()
+                    .Enrich.WithProperty("Application", "CourierWorker")
+                    .WriteTo.Console();
+
+                if (!string.IsNullOrWhiteSpace(seq["Url"]))
+                    configuration.WriteTo.Seq(seq["Url"]!);
+            });
 
 
             builder.Services.AddSingleton<IConnectionMultiplexer>(sp =>

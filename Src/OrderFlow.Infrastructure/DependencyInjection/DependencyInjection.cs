@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using OrderFlow.Application.Abstractions;
 using OrderFlow.Application.Abstractions.Authentication;
@@ -38,7 +39,10 @@ namespace OrderFlow.Infrastructure.DependencyInjection
                 provider.GetRequiredService<ApplicationDbContext>());
 
 
-            services.Configure<JwtOptions>(configuration.GetSection("Jwt"));
+            services.AddOptions<JwtOptions>()
+                .Bind(configuration.GetSection(JwtOptions.SectionName))
+                .ValidateOnStart();
+            services.AddSingleton<IValidateOptions<JwtOptions>, JwtOptionsValidator>();
             var jwtOptions = configuration.GetSection("Jwt").Get<JwtOptions>() ??
                              throw new InvalidOperationException("JWT configuration is missing.");
 

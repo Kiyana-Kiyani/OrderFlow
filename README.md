@@ -113,38 +113,55 @@ Live messages are **best effort**. They are sent only after the change is saved,
 * Docker / Docker Desktop
 
 ### 1. Environment Configuration (.env)
-OrderFlow relies on environment variables for sensitive configuration. Before starting the application, create a `.env` file in the root directory (based on the provided `.env.example`) and populate the following values:
+Secrets come from environment variables, never from committed files. Copy `.env.example` to `.env` in the root directory and fill it in:
 
 ~~~env
-# Database & Infrastructure Default Password
-PASSWORD=
-
-# JWT Authentication Settings
-JwtAudience=
-JwtIssuer=
-JwtSecretKey=
-JwtExpirationMinutes=
-JwtRefreshTokenExpirationDays=
-
-# Message Broker (MassTransit/RabbitMQ)
+PASSWORD=                      # SQL Server sa password
+JwtIssuer=OrderFlow
+JwtAudience=OrderFlowClients
+JwtSecretKey=                  # at least 32 characters
+JwtExpirationMinutes=15        # optional, default 15
+JwtRefreshTokenExpirationDays=7  # optional, default 7
 RabbitMQ_Username=
 RabbitMQ_Password=
-
-#Redis
-Redis_ConnectionString=
-
-# CI/CD Container Registry
-DOCKER_REGISTRY=
+SeedAdminEmail=admin@orderflow.local
+SeedAdminPassword=             # first admin, created at startup (empty = skip)
+SeedDemoData=false             # true = demo users, restaurants and menus
+SeedDemoPassword=              # password for all demo users
 ~~~
 
-### 2. Initialize Containers
-Bring up the required local ecosystem (SQL Server, Redis, RabbitMQ) via Docker Compose:
+The API checks the JWT settings at startup and stops with a clear message if they are invalid (for example a short secret key).
+
+### 2. Run with Docker Compose
+Two modes:
+
 ~~~bash
-docker-compose up -d
+# Development (loads docker-compose.override.yml automatically, Swagger enabled)
+docker compose up -d --build
+
+# Production-like (only the base file: Production environment, no Swagger)
+docker compose -f docker-compose.yml up -d --build
 ~~~
 
-### 3. Apply Migrations & Seed Data
-In the **Development** environment, the API applies EF Core migrations and seeds the system roles and admin user (`IdentityDataSeeder`) automatically on startup. To apply migrations manually:
+The API runs on `http://localhost:5000`, Seq on `http://localhost:5341`, and the RabbitMQ UI on `http://localhost:15672`.
+
+### 3. Database, Roles & Seed Data
+On every start, the API runs the same initializer (`DatabaseInitializer`) in every environment. Each step is safe to run again:
+
+| Step | Controlled by |
+|---|---|
+| Apply EF Core migrations | `Database:MigrateOnStartup` (true in Development, Testing and Docker Compose) |
+| Create the roles `Admin`, `Owner`, `Courier`, `Customer` | always |
+| Create the first admin | `Seed:Admin:Email` + `Seed:Admin:Password` (skipped if empty) |
+| Demo data: 2 restaurants with menus, plus `owner.demo@example.com`, `courier.demo@example.com`, `customer.demo@example.com` | `Seed:DemoData:Enabled` + `Seed:DemoData:Password` |
+
+Running the API outside Docker in Development: the admin email and demo data are already switched on in `appsettings.Development.json`, so only set the passwords as user secrets:
+~~~bash
+dotnet user-secrets set "Seed:Admin:Password" "<a strong password>" --project Src/OrderFlow.Api
+dotnet user-secrets set "Seed:DemoData:Password" "<a strong password>" --project Src/OrderFlow.Api
+~~~
+
+To apply migrations manually:
 ~~~bash
 dotnet ef database update --project Src/OrderFlow.Infrastructure --startup-project Src/OrderFlow.Api
 ~~~
@@ -154,3 +171,5 @@ You can start individual projects manually or run the solution through your IDE 
 ~~~bash
 dotnet run --project Src/OrderFlow.Api/OrderFlow.Api.csproj
 ~~~
+
+Seq is optional: if `Seq:Url` is empty, the API and the workers log to the console only.

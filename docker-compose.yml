@@ -11,7 +11,14 @@ services:
       dockerfile: Src/OrderFlow.Api/Dockerfile
 
     environment:
-      ASPNETCORE_ENVIRONMENT: Development   
+      # Production-like by default. docker-compose.override.yml switches it to Development.
+      ASPNETCORE_ENVIRONMENT: Production
+      # Startup: apply migrations and seed roles, the first admin and (optionally) demo data
+      Database__MigrateOnStartup: "true"
+      Seed__Admin__Email: ${SeedAdminEmail}
+      Seed__Admin__Password: ${SeedAdminPassword}
+      Seed__DemoData__Enabled: ${SeedDemoData:-false}
+      Seed__DemoData__Password: ${SeedDemoPassword}
       # DB
       ConnectionStrings__Default: Server=sqlserver;Database=OrderFlowDB;User Id=sa;Password=${PASSWORD};TrustServerCertificate=True;
       # RabbitMQ
@@ -24,8 +31,8 @@ services:
       Jwt__Audience: ${JwtAudience}
       Jwt__Issuer: ${JwtIssuer}
       Jwt__SecretKey: ${JwtSecretKey}
-      Jwt__ExpirationMinutes: ${JwtExpirationMinutes}
-      Jwt__RefreshTokenExpirationDays: ${JwtRefreshTokenExpirationDays}
+      Jwt__ExpirationMinutes: ${JwtExpirationMinutes:-15}
+      Jwt__RefreshTokenExpirationDays: ${JwtRefreshTokenExpirationDays:-7}
       # Seq
       Seq__Url: http://seq:5341
       # Redis
@@ -76,8 +83,9 @@ services:
       - "5672:5672"    # AMQP (your app uses this)
       - "15672:15672"  # Management UI (browser)
     environment:
-      RABBITMQ_DEFAULT_USER: guest
-      RABBITMQ_DEFAULT_PASS: guest
+      # Same user the services log in with (before, the broker always used guest/guest).
+      RABBITMQ_DEFAULT_USER: ${RabbitMQ_Username}
+      RABBITMQ_DEFAULT_PASS: ${RabbitMQ_Password}
     healthcheck:
       test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
       interval: 30s
@@ -129,7 +137,7 @@ services:
       context: .
       dockerfile: Src/OrderFlow.Workers.Payment/Dockerfile
     environment:
-      DOTNET_ENVIRONMENT: Development
+      DOTNET_ENVIRONMENT: Production
       # RabbitMQ
       RabbitMQ__Host: rabbitmq
       RabbitMQ__Port: 5672
@@ -160,7 +168,7 @@ services:
       redis:
         condition: service_healthy # Wait until redis-cli ping succeeds
     environment:
-      DOTNET_ENVIRONMENT: Development
+      DOTNET_ENVIRONMENT: Production
       # RabbitMQ
       RabbitMQ__Host: rabbitmq
       RabbitMQ__Port: 5672
