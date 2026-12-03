@@ -51,6 +51,9 @@ namespace OrderFlow.IntegrationTests.Fixtures
 
                 services.AddMassTransitTestHarness();
 
+                services.AddSingleton<TestLogSink>();
+                services.AddSingleton<Serilog.Core.ILogEventSink>(sp => sp.GetRequiredService<TestLogSink>());
+
                 services.RemoveAll<IOrderNotificationService>();
                 services.AddSingleton<RecordingNotificationService>();
                 services.AddSingleton<IOrderNotificationService>(sp => sp.GetRequiredService<RecordingNotificationService>());

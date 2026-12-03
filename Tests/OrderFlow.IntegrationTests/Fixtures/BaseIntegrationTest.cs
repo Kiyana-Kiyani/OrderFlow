@@ -58,7 +58,7 @@ namespace OrderFlow.IntegrationTests.Fixtures
 
             _respawner = await Respawner.CreateAsync(_connection, new RespawnerOptions
             {
-                TablesToIgnore = new Respawn.Graph.Table[] { "__EFMigrationsHistory" }
+                TablesToIgnore = new Respawn.Graph.Table[] { "__EFMigrationsHistory", "Roles" }
             });
         }
 
