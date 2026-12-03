@@ -36,6 +36,10 @@ namespace OrderFlow.Infrastructure.Persistence.Configurations
                 .OnDelete(DeleteBehavior.Cascade);
             builder.Property(c => c.RowVersion)
                .IsRowVersion();
+            builder.HasIndex(c => new { c.CustomerUserId, c.CreatedAt });   // customer: my orders, newest first
+            builder.HasIndex(c => new { c.RestaurantId, c.CreatedAt });     // owner: incoming orders of a restaurant
+            builder.HasIndex(c => new { c.Status, c.CourierUserId });       // courier: available jobs
+            builder.HasIndex(c => new { c.CourierUserId, c.Status });       // courier: my active deliveries
         }
     }
 }

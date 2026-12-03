@@ -14,6 +14,8 @@ namespace OrderFlow.Infrastructure.Persistence.Configurations
             builder.Property(r => r.Address).IsRequired().HasMaxLength(200);
             builder.Property(r => r.Description).HasMaxLength(500);
 
+            builder.HasIndex(r => r.OwnerUserId); // owner: my restaurants, and the owner check on orders
+
             builder.Navigation(r => r.MenuItems)
                 .HasField("_menuItems")
                 .UsePropertyAccessMode(PropertyAccessMode.Field);
