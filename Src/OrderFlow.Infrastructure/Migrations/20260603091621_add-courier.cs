@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace OrderFlow.Infrastructure.Migrations
 {
     /// <inheritdoc />
-    public partial class addcourier : Migration
+    public partial class AddCourier : Migration
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)

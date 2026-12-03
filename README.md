@@ -56,6 +56,34 @@ OrderFlow/
 * **`OrderFlow.Worker.Courier`** consumes ready orders. It looks up nearby couriers using Redis GEO queries (`ICourierTrackerService`) and sends dispatch invites through the push notification abstraction (currently a logging stub).
 * Couriers send their position via the `UpdateLocationCommand`, which updates their location in Redis.
 
+### 4. Live Updates (SignalR hub contract)
+
+Connect to **`/hubs/orders?access_token=<JWT>`**. Anonymous connections are rejected (401). The server puts the connection into groups based on the token's roles, so a client only receives its own events. An owner joins the group of **every** restaurant they own (read from the database when they connect).
+
+| Role | Group | Event | Payload |
+|---|---|---|---|
+| Customer | `Customer_{userId}` | `ReceiveStatusUpdate` | `{ orderId, status, message }` |
+| Owner | `Restaurant_{restaurantId}` | `ReceiveNewOrder` | `{ orderId, totalAmount }` (sent after payment succeeds) |
+| Owner | `Restaurant_{restaurantId}` | `ReceiveOrderStatusUpdate` | `{ orderId, status }` (sent on `Delivered`) |
+| Courier | `Courier_{userId}` | `ReceiveAvailableOrder` | `{ orderId, restaurantName, restaurantAddress, deliveryAddress }` |
+
+`status` is the `OrderStatus` name as text: `Created`, `Preparing`, `ReadyForPickup`, `OutForDelivery`, `Delivered` or `Cancelled`.
+
+The customer gets a `ReceiveStatusUpdate` when:
+
+| Moment | `status` |
+|---|---|
+| Payment succeeded | `Created` |
+| Payment declined | `Cancelled` |
+| Restaurant accepts the order | `Preparing` |
+| Restaurant rejects the order (a refund is required) | `Cancelled` |
+| Order is ready, looking for a courier | `ReadyForPickup` |
+| A courier accepted the job | `ReadyForPickup` |
+| Courier picked up the order | `OutForDelivery` |
+| Order delivered | `Delivered` |
+
+Live messages are **best effort**. They are sent only after the change is saved, and a SignalR failure never fails the request. The source of truth is `GET /api/v1/orders/{id}`, which also returns a `timeline` with the time of each step. A client should reload it after reconnecting.
+
 ---
 
 ##  Identity & Security Pipeline
@@ -63,6 +91,9 @@ OrderFlow/
 * **Role-Based Access Control (RBAC):** Built on ASP.NET Core Identity (`AppIdentityUser`), with four roles: `Admin`, `Owner` (restaurant owner), `Courier`, and `Customer`.
 * **JWT Authentication:** Short-lived access tokens plus **refresh token rotation**: each refresh issues a new refresh token and invalidates the old one.
 * **Resource-Level Authorization:** Custom authorization handlers (e.g., `RestaurantOwnerAuthorizationHandler`) ensure owners can only modify their own restaurant's data.
+* **Login protection:** passwords need at least 8 characters (upper, lower, digit). After 5 wrong passwords the account is locked for 15 minutes. Login, register and refresh are rate limited per IP address (`RateLimiting:Auth`, default 10 requests per 60 seconds, then `429`).
+* **CORS:** only the origins in `Cors:AllowedOrigins` may call the API from a browser (Development: `http://localhost:5173`).
+* **No tokens in logs:** SignalR sends the JWT in the URL, so the logger that writes full URLs is turned down; request logging keeps only the path.
 
 ---
 
@@ -85,38 +116,56 @@ OrderFlow/
 * Docker / Docker Desktop
 
 ### 1. Environment Configuration (.env)
-OrderFlow relies on environment variables for sensitive configuration. Before starting the application, create a `.env` file in the root directory (based on the provided `.env.example`) and populate the following values:
+Secrets come from environment variables, never from committed files. Copy `.env.example` to `.env` in the root directory and fill it in:
 
 ~~~env
-# Database & Infrastructure Default Password
-PASSWORD=
-
-# JWT Authentication Settings
-JwtAudience=
-JwtIssuer=
-JwtSecretKey=
-JwtExpirationMinutes=
-JwtRefreshTokenExpirationDays=
-
-# Message Broker (MassTransit/RabbitMQ)
+PASSWORD=                      # SQL Server sa password
+JwtIssuer=OrderFlow
+JwtAudience=OrderFlowClients
+JwtSecretKey=                  # at least 32 characters
+JwtExpirationMinutes=15        # optional, default 15
+JwtRefreshTokenExpirationDays=7  # optional, default 7
 RabbitMQ_Username=
 RabbitMQ_Password=
-
-#Redis
-Redis_ConnectionString=
-
-# CI/CD Container Registry
-DOCKER_REGISTRY=
+SeedAdminEmail=admin@orderflow.local
+SeedAdminPassword=             # first admin, created at startup (empty = skip)
+SeedDemoData=false             # true = demo users, restaurants and menus
+SeedDemoPassword=              # password for all demo users
+CorsAllowedOrigin=http://localhost:5173  # the frontend's URL
 ~~~
 
-### 2. Initialize Containers
-Bring up the required local ecosystem (SQL Server, Redis, RabbitMQ) via Docker Compose:
+The API checks the JWT settings at startup and stops with a clear message if they are invalid (for example a short secret key).
+
+### 2. Run with Docker Compose
+Two modes:
+
 ~~~bash
-docker-compose up -d
+# Development (loads docker-compose.override.yml automatically, Swagger enabled)
+docker compose up -d --build
+
+# Production-like (only the base file: Production environment, no Swagger)
+docker compose -f docker-compose.yml up -d --build
 ~~~
 
-### 3. Apply Migrations & Seed Data
-In the **Development** environment, the API applies EF Core migrations and seeds the system roles and admin user (`IdentityDataSeeder`) automatically on startup. To apply migrations manually:
+The API runs on `http://localhost:5000`, Seq on `http://localhost:5341`, and the RabbitMQ UI on `http://localhost:15672`.
+
+### 3. Database, Roles & Seed Data
+On every start, the API runs the same initializer (`DatabaseInitializer`) in every environment. Each step is safe to run again:
+
+| Step | Controlled by |
+|---|---|
+| Apply EF Core migrations | `Database:MigrateOnStartup` (true in Development, Testing and Docker Compose) |
+| Create the roles `Admin`, `Owner`, `Courier`, `Customer` | always |
+| Create the first admin | `Seed:Admin:Email` + `Seed:Admin:Password` (skipped if empty) |
+| Demo data: 2 restaurants with menus, plus `owner.demo@example.com`, `courier.demo@example.com`, `customer.demo@example.com` | `Seed:DemoData:Enabled` + `Seed:DemoData:Password` |
+
+Running the API outside Docker in Development: the admin email and demo data are already switched on in `appsettings.Development.json`, so only set the passwords as user secrets:
+~~~bash
+dotnet user-secrets set "Seed:Admin:Password" "<a strong password>" --project Src/OrderFlow.Api
+dotnet user-secrets set "Seed:DemoData:Password" "<a strong password>" --project Src/OrderFlow.Api
+~~~
+
+To apply migrations manually:
 ~~~bash
 dotnet ef database update --project Src/OrderFlow.Infrastructure --startup-project Src/OrderFlow.Api
 ~~~
@@ -126,3 +175,5 @@ You can start individual projects manually or run the solution through your IDE 
 ~~~bash
 dotnet run --project Src/OrderFlow.Api/OrderFlow.Api.csproj
 ~~~
+
+Seq is optional: if `Seq:Url` is empty, the API and the workers log to the console only.

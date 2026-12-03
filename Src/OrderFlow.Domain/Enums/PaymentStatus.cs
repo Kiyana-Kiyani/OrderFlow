@@ -4,6 +4,8 @@
     {
         Pending,
         Succeeded,
-        Failed
+        Failed,
+        // The money was taken, but the order was already cancelled, so it must be given back.
+        RefundRequired
     }
 }

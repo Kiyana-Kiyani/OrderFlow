@@ -35,8 +35,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\Src\OrderFlow.Application\OrderFlow.Application.csproj" />
     <ProjectReference Include="..\..\Src\OrderFlow.Domain\OrderFlow.Domain.csproj" />
-    <ProjectReference Include="..\..\Src\OrderFlow.Infrastructure\OrderFlow.Infrastructure.csproj" />
-  </ItemGroup>
+    <ProjectReference Include="..\..\Src\OrderFlow.Infrastructure\OrderFlow.Infrastructure.csproj" />  </ItemGroup>
 
   <ItemGroup>
     <Using Include="Xunit" />

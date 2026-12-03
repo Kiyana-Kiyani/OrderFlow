@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using OrderFlow.Application.Abstractions;
 using OrderFlow.Application.Abstractions.Authentication;
@@ -38,7 +39,10 @@ namespace OrderFlow.Infrastructure.DependencyInjection
                 provider.GetRequiredService<ApplicationDbContext>());
 
 
-            services.Configure<JwtOptions>(configuration.GetSection("Jwt"));
+            services.AddOptions<JwtOptions>()
+                .Bind(configuration.GetSection(JwtOptions.SectionName))
+                .ValidateOnStart();
+            services.AddSingleton<IValidateOptions<JwtOptions>, JwtOptionsValidator>();
             var jwtOptions = configuration.GetSection("Jwt").Get<JwtOptions>() ??
                              throw new InvalidOperationException("JWT configuration is missing.");
 
@@ -48,8 +52,12 @@ namespace OrderFlow.Infrastructure.DependencyInjection
                 options.Password.RequireLowercase = true;
                 options.Password.RequireNonAlphanumeric = false;
                 options.Password.RequireUppercase = true;
-                options.Password.RequiredLength = 6;
+                options.Password.RequiredLength = PasswordRules.MinLength;
                 options.Password.RequiredUniqueChars = 1;
+
+                options.Lockout.MaxFailedAccessAttempts = PasswordRules.MaxFailedAttempts;
+                options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(PasswordRules.LockoutMinutes);
+                options.Lockout.AllowedForNewUsers = true;
             }).AddEntityFrameworkStores<ApplicationDbContext>();
 
             services.AddScoped<RoleManager<IdentityRole<Guid>>>();
@@ -132,6 +140,12 @@ namespace OrderFlow.Infrastructure.DependencyInjection
                        x.AddConsumer<OrderPickedUpConsumer>();
 
                        x.SetKebabCaseEndpointNameFormatter();
+
+                       
+                       x.AddConfigureEndpointsCallback((context, name, cfg) =>
+                       {
+                           cfg.UseEntityFrameworkOutbox<ApplicationDbContext>(context);
+                       });
 
                        x.UsingRabbitMq((context, cfg) =>
                        {

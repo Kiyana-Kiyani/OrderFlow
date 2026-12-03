@@ -6,7 +6,9 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using OrderFlow.Api;
+using OrderFlow.Application.Abstractions;
 using OrderFlow.Infrastructure.Persistence;
 using OrderFlow.IntegrationTests.Features.Auth;
 using Testcontainers.MsSql;
@@ -25,6 +27,8 @@ namespace OrderFlow.IntegrationTests.Fixtures
         {
             Serilog.Log.Logger = new Serilog.LoggerConfiguration().CreateLogger();
             builder.UseEnvironment("Testing");
+
+            builder.UseSetting("Redis:ConnectionString", _redisContainer.GetConnectionString());
 
             builder.ConfigureTestServices(services =>
             {
@@ -46,6 +50,13 @@ namespace OrderFlow.IntegrationTests.Fixtures
                     .AddScheme<AuthenticationSchemeOptions, TestAuthHandler>("TestAuth", options => { });
 
                 services.AddMassTransitTestHarness();
+
+                services.AddSingleton<TestLogSink>();
+                services.AddSingleton<Serilog.Core.ILogEventSink>(sp => sp.GetRequiredService<TestLogSink>());
+
+                services.RemoveAll<IOrderNotificationService>();
+                services.AddSingleton<RecordingNotificationService>();
+                services.AddSingleton<IOrderNotificationService>(sp => sp.GetRequiredService<RecordingNotificationService>());
             });
 
             builder.ConfigureAppConfiguration((context, configBuilder) =>
@@ -57,8 +68,7 @@ namespace OrderFlow.IntegrationTests.Fixtures
                     { "RabbitMQ:Username", RabbitMqBuilder.DefaultUsername },
                     { "RabbitMQ:Password", RabbitMqBuilder.DefaultPassword },
                     { "ConnectionStrings:Default", _dbContainer.GetConnectionString() },
-                    { "Redis:ConnectionString", _redisContainer.GetConnectionString() },
-                    { "Redis__ConnectionString", _redisContainer.GetConnectionString() }
+                    { "Redis:ConnectionString", _redisContainer.GetConnectionString() }
                 });
             });
 

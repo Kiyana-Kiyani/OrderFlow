@@ -16,16 +16,23 @@ namespace OrderFlow.Application.Features.Couriers.GetAvailableJobs
 
         public async Task<IReadOnlyList<AvailableJobDto>> Handle(GetAvailableJobsQuery request, CancellationToken cancellationToken)
         {
-            var availableJobs = await _dbContext.CustomerOrders
-                .Where(o => o.Status == OrderStatus.ReadyForPickup)
-                .OrderBy(o => o.CreatedAt)
-                .Select(x => new AvailableJobDto(
-                    x.Id,
-                    x.RestaurantId,
-                    x.RestaurantName,
-                    x.TotalAmount,
-                    x.CreatedAt
-                ))
+            var availableJobs = await (
+                from order in _dbContext.CustomerOrders.AsNoTracking()
+                join restaurant in _dbContext.Restaurants.AsNoTracking() on order.RestaurantId equals restaurant.Id
+                where order.Status == OrderStatus.ReadyForPickup && order.CourierUserId == Guid.Empty
+                orderby order.CreatedAt
+                select new AvailableJobDto(
+                    order.Id,
+                    order.RestaurantId,
+                    order.RestaurantName,
+                    restaurant.Address,
+                    restaurant.Latitude,
+                    restaurant.Longitude,
+                    order.CustomerAddress,
+                    order.CustomerLatitude,
+                    order.CustomerLongitude,
+                    order.TotalAmount,
+                    order.CreatedAt))
                 .ToListAsync(cancellationToken);
 
             return availableJobs;

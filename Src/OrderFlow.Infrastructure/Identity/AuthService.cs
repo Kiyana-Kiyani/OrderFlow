@@ -62,7 +62,7 @@ namespace OrderFlow.Infrastructure.Identity
             if (user is null)
                 return AuthResult.Failure("Invalid email or password.");
 
-            var result = await _signInManager.PasswordSignInAsync(user, password, false, false);
+            var result = await _signInManager.PasswordSignInAsync(user, password, isPersistent: false, lockoutOnFailure: true);
             if (!result.Succeeded)
                 return AuthResult.Failure("Invalid email or password.");
 
@@ -95,7 +95,7 @@ namespace OrderFlow.Infrastructure.Identity
             var roles = await _userManager.GetRolesAsync(user);
             var customClaims = await BuildCustomClaimsAsync(user.Id, roles);
 
-            var token = _jwtTokenGenerator.GenerateToken(user.Id, user.NormalizedEmail!, roles, customClaims);
+            var token = _jwtTokenGenerator.GenerateToken(user.Id, user.Email!, roles, customClaims);
 
             var refreshToken = _jwtTokenGenerator.GenerateRefreshToken();
             user.RefreshToken = refreshToken;
@@ -121,11 +121,14 @@ namespace OrderFlow.Infrastructure.Identity
 
             var roles = await _userManager.GetRolesAsync(user);
             var customClaims = await BuildCustomClaimsAsync(user.Id, roles);
-            var newAccessToken = _jwtTokenGenerator.GenerateToken(user.Id, user.Email!, roles);
+            // Same claims as login, so an owner keeps their RestaurantId (and their SignalR group) after a refresh.
+            var newAccessToken = _jwtTokenGenerator.GenerateToken(user.Id, user.Email!, roles, customClaims);
             var newRefreshToken = _jwtTokenGenerator.GenerateRefreshToken();
 
             user.RefreshToken = newRefreshToken;
-            await _userManager.UpdateAsync(user);
+            var updateResult = await _userManager.UpdateAsync(user);
+            if (!updateResult.Succeeded)
+                return AuthResult.Failure("Could not save the new refresh token.");
 
             return AuthResult.Success(newAccessToken, newRefreshToken, user.Id);
         }
@@ -158,17 +161,28 @@ namespace OrderFlow.Infrastructure.Identity
                 ValidIssuer = _jwtOptions.Issuer,
                 ValidateIssuerSigningKey = true,
                 IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_jwtOptions.SecretKey)),
+                ValidAlgorithms = new[] { SecurityAlgorithms.HmacSha256 },
                 ValidateLifetime = false
             };
 
             var tokenHandler = new JwtSecurityTokenHandler();
-            var principal = tokenHandler.ValidateToken(token, tokenValidationParameters, out SecurityToken securityToken);
 
-            if (securityToken is not JwtSecurityToken jwtSecurityToken ||
-                !jwtSecurityToken.Header.Alg.Equals(SecurityAlgorithms.HmacSha256, StringComparison.InvariantCultureIgnoreCase))
+            try
+            {
+                var principal = tokenHandler.ValidateToken(token, tokenValidationParameters, out SecurityToken securityToken);
+
+                if (securityToken is not JwtSecurityToken jwtSecurityToken ||
+                    !jwtSecurityToken.Header.Alg.Equals(SecurityAlgorithms.HmacSha256, StringComparison.InvariantCultureIgnoreCase))
+                    return null;
+
+                return principal;
+            }
+            catch (Exception ex) when (ex is SecurityTokenException or ArgumentException)
+            {
+                // Malformed, forged (wrong signature) or wrong issuer/audience: treat it as "not a valid token",
+                // so the caller returns 401 instead of letting the exception become a 400 or 500.
                 return null;
-
-            return principal;
+            }
         }
     }
 }

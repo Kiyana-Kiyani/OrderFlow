@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using OrderFlow.Application.Abstractions;
 using OrderFlow.Domain.Entities;
 using OrderFlow.Infrastructure.Identity;
@@ -42,6 +43,20 @@ namespace OrderFlow.Infrastructure.Persistence
             builder.ApplyConfigurationsFromAssembly(typeof(RestaurantConfiguration).Assembly);
             builder.AddTransactionalOutboxEntities();
         }
+
+        protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
+        {
+            configurationBuilder.Properties<DateTime>().HaveConversion<UtcDateTimeConverter>();
+            configurationBuilder.Properties<DateTime?>().HaveConversion<NullableUtcDateTimeConverter>();
+        }
+
+        private sealed class UtcDateTimeConverter() : ValueConverter<DateTime, DateTime>(
+            v => v,
+            v => DateTime.SpecifyKind(v, DateTimeKind.Utc));
+
+        private sealed class NullableUtcDateTimeConverter() : ValueConverter<DateTime?, DateTime?>(
+            v => v,
+            v => v.HasValue ? DateTime.SpecifyKind(v.Value, DateTimeKind.Utc) : v);
 
         protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
         {
