@@ -62,7 +62,7 @@ namespace OrderFlow.Infrastructure.Identity
             if (user is null)
                 return AuthResult.Failure("Invalid email or password.");
 
-            var result = await _signInManager.PasswordSignInAsync(user, password, false, false);
+            var result = await _signInManager.PasswordSignInAsync(user, password, isPersistent: false, lockoutOnFailure: true);
             if (!result.Succeeded)
                 return AuthResult.Failure("Invalid email or password.");
 
