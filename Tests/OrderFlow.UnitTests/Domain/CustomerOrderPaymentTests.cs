@@ -1,6 +1,7 @@
 using FluentAssertions;
 using OrderFlow.Domain.Entities;
 using OrderFlow.Domain.Enums;
+using OrderFlow.Domain.Exceptions.CustomerOrder;
 
 namespace OrderFlow.UnitTests.Domain
 {
@@ -37,6 +38,43 @@ namespace OrderFlow.UnitTests.Domain
             order.MarkPaymentAsSucceeded();
 
             order.Status.Should().Be(OrderStatus.Created);
+            order.Payment.Should().Be(PaymentStatus.Succeeded);
+        }
+
+        [Fact]
+        public void Reject_OnPaidOrder_ShouldCancelOrder_AndMarkRefundRequired()
+        {
+            var order = CreateOrder();
+            order.MarkPaymentAsSucceeded();
+
+            order.Reject();
+
+            order.Status.Should().Be(OrderStatus.Cancelled);
+            order.Payment.Should().Be(PaymentStatus.RefundRequired);
+        }
+
+        [Fact]
+        public void Reject_OnUnpaidOrder_ShouldThrow()
+        {
+            var order = CreateOrder();
+
+            var act = () => order.Reject();
+
+            act.Should().Throw<OrderStateException>();
+            order.Status.Should().Be(OrderStatus.Created);
+        }
+
+        [Fact]
+        public void Reject_AfterPreparingStarted_ShouldThrow()
+        {
+            var order = CreateOrder();
+            order.MarkPaymentAsSucceeded();
+            order.StartPreparing();
+
+            var act = () => order.Reject();
+
+            act.Should().Throw<OrderStateException>();
+            order.Status.Should().Be(OrderStatus.Preparing);
             order.Payment.Should().Be(PaymentStatus.Succeeded);
         }
     }

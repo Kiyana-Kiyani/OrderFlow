@@ -13,6 +13,7 @@ using OrderFlow.Application.Features.Restaurant.GetRestaurantById;
 using OrderFlow.Application.Features.Restaurant.GetRestaurantOrders;
 using OrderFlow.Application.Features.Restaurant.GetRestaurants;
 using OrderFlow.Application.Features.Restaurant.MarkOrderReadyForPickup;
+using OrderFlow.Application.Features.Restaurant.RejectOrder;
 using OrderFlow.Application.Features.Restaurant.RemoveRestaurant;
 using OrderFlow.Application.Features.Restaurant.StartPreparingOrder;
 using OrderFlow.Domain.Enums;
@@ -157,6 +158,18 @@ namespace OrderFlow.Api.Controllers
         public async Task<IActionResult> MoveToPreparing([FromRoute] Guid orderId, CancellationToken cancellationToken)
         {
             await _sender.Send(new StartPreparingOrderCommand(orderId), cancellationToken);
+            return NoContent();
+        }
+
+        [HttpPost("orders/{orderId:guid}/reject")]
+        [Authorize(Roles = "Admin,Owner")]
+        [ProducesResponseType(StatusCodes.Status204NoContent)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+        public async Task<IActionResult> Reject([FromRoute] Guid orderId, [FromBody] RejectOrderRequest? request, CancellationToken cancellationToken)
+        {
+            await _sender.Send(new RejectOrderCommand(orderId, request?.Reason), cancellationToken);
             return NoContent();
         }
 
