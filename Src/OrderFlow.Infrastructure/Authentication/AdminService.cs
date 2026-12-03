@@ -95,9 +95,12 @@ namespace OrderFlow.Infrastructure.Authentication
                 roles.ToList());
         }
 
-        public async Task<IReadOnlyList<string?>> GetAllRolesAsync(CancellationToken cancellationToken)
+        public async Task<IReadOnlyList<string>> GetAllRolesAsync(CancellationToken cancellationToken)
         {
-            var roles = await _dbContext.Roles.Select(x => x.Name).ToListAsync(cancellationToken);
+            var roles = await _dbContext.Roles
+                .Where(x => x.Name != null)
+                .Select(x => x.Name!)
+                .ToListAsync(cancellationToken);
             return roles.AsReadOnly();
         }
     }

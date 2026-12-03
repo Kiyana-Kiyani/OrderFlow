@@ -13,7 +13,7 @@ namespace OrderFlow.Infrastructure.Migrations
 {
     [DbContext(typeof(ApplicationDbContext))]
     [Migration("20260527125805_mainchanges")]
-    partial class mainchanges
+    partial class MainChanges
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)

@@ -13,7 +13,7 @@ namespace OrderFlow.Infrastructure.Migrations
 {
     [DbContext(typeof(ApplicationDbContext))]
     [Migration("20260603091621_add-courier")]
-    partial class addcourier
+    partial class AddCourier
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
