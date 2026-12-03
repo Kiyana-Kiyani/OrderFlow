@@ -1,6 +1,7 @@
 ﻿using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using OrderFlow.Api.Contracts.Restaurants;
 using OrderFlow.Application.Common.Models;
 using OrderFlow.Application.Features.Restaurant.ActivateRestaurant;
 using OrderFlow.Application.Features.Restaurant.ChangeRestaurantAddress;
@@ -82,7 +83,7 @@ namespace OrderFlow.Api.Controllers
         public async Task<IActionResult> Delete(Guid id, CancellationToken cancellationToken)
         {
             await _sender.Send(new RemoveRestaurantByIdCommand(id), cancellationToken);
-            return Ok();
+            return NoContent();
         }
 
         [HttpPost]
@@ -100,9 +101,10 @@ namespace OrderFlow.Api.Controllers
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
         [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
-        public async Task<IActionResult> ChangeAddress([FromBody] ChangeRestaurantAddressCommand changeRestaurantAddress, CancellationToken cancellationToken)
+        public async Task<IActionResult> ChangeAddress(Guid restaurantId, [FromBody] ChangeRestaurantAddressRequest request, CancellationToken cancellationToken)
         {
-            await _sender.Send(changeRestaurantAddress, cancellationToken);
+            var command = new ChangeRestaurantAddressCommand(restaurantId, request.NewAddress, request.NewLatitude, request.NewLongitude);
+            await _sender.Send(command, cancellationToken);
             return NoContent();
         }
 
