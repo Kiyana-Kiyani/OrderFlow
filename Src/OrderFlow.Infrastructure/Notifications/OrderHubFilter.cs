@@ -1,5 +1,6 @@
 ﻿using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Logging;
+using OrderFlow.Contracts.Redis;
 using StackExchange.Redis;
 using System.Security.Claims;
 
@@ -41,8 +42,7 @@ namespace OrderFlow.Infrastructure.Notifications
                         await context.Hub.Groups.AddToGroupAsync(context.Context.ConnectionId, "Couriers");
                         await context.Hub.Groups.AddToGroupAsync(context.Context.ConnectionId, $"Courier_{userIDLower}");
 
-                        string presenceKey = $"presence:courier:{userIDLower}";
-                        await _redisDb.StringSetAsync(presenceKey, "Online", TimeSpan.FromMinutes(30));
+                        await _redisDb.StringSetAsync(CourierRedisKeys.Presence(userIDLower), "Online", CourierRedisKeys.PresenceTtl);
                     }
                     else if (role == "Owner" && !string.IsNullOrEmpty(restaurantId))
                     {
@@ -67,12 +67,12 @@ namespace OrderFlow.Infrastructure.Notifications
             if (context.Hub is Contracts.Hubs.OrderHub)
             {
                 var userId = context.Context.User?.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-                var role = context.Context.User?.FindFirst(ClaimTypes.Role)?.Value;
 
-                if (role == "Courier" && !string.IsNullOrEmpty(userId))
+                var isCourier = context.Context.User?.IsInRole("Courier") == true;
+
+                if (isCourier && !string.IsNullOrEmpty(userId))
                 {
-                    string presenceKey = $"presence:courier:{userId.ToLowerInvariant()}";
-                    await _redisDb.KeyDeleteAsync(presenceKey);
+                    await _redisDb.KeyDeleteAsync(CourierRedisKeys.Presence(userId.ToLowerInvariant()));
                     _logger.LogInformation("Courier {UserId} disconnected. Presence removed from Redis.", userId);
                 }
             }
