@@ -18,16 +18,18 @@ public class MarkOrderReadyForPickupCommandHandler : IRequestHandler<MarkOrderRe
     private readonly IAuthorizationService _authorizationService;
     private readonly ILogger<MarkOrderReadyForPickupCommandHandler> _logger;
     private readonly IPublishEndpoint _publishEndpoint;
+    private readonly IOrderNotificationService _notificationService;
 
     public MarkOrderReadyForPickupCommandHandler(IApplicationDbContext dbContext, ICurrentUser currentUser,
         IAuthorizationService authorizationService, ILogger<MarkOrderReadyForPickupCommandHandler> logger,
-        IPublishEndpoint publishEndpoint)
+        IPublishEndpoint publishEndpoint, IOrderNotificationService notificationService)
     {
         _dbContext = dbContext;
         _currentUser = currentUser;
         _authorizationService = authorizationService;
         _logger = logger;
         _publishEndpoint = publishEndpoint;
+        _notificationService = notificationService;
     }
 
     public async Task<MarkOrderReadyForPickupResponse> Handle(MarkOrderReadyForPickupCommand request, CancellationToken cancellationToken)
@@ -61,6 +63,9 @@ public class MarkOrderReadyForPickupCommandHandler : IRequestHandler<MarkOrderRe
         await _dbContext.SaveChangesAsync(cancellationToken);
 
         _logger.LogInformation("Order {OrderId} has been marked as Ready For Pickup.", order.Id);
+
+        await _notificationService.NotifyCustomerOfOrderStatusAsync(order.CustomerUserId, order.Id, order.Status,
+            "Your order is ready. We are finding a courier.");
 
         return new MarkOrderReadyForPickupResponse(true);
     }

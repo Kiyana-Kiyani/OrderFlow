@@ -14,14 +14,17 @@ public class StartPreparingOrderCommandHandler : IRequestHandler<StartPreparingO
     private readonly IApplicationDbContext _dbContext;
     private readonly ICurrentUser _currentUser;
     private readonly IAuthorizationService _authorizationService;
+    private readonly IOrderNotificationService _notificationService;
     private readonly ILogger<StartPreparingOrderCommandHandler> _logger;
 
     public StartPreparingOrderCommandHandler(IApplicationDbContext dbContext, ICurrentUser currentUser,
-        IAuthorizationService authorizationService, ILogger<StartPreparingOrderCommandHandler> logger)
+        IAuthorizationService authorizationService, IOrderNotificationService notificationService,
+        ILogger<StartPreparingOrderCommandHandler> logger)
     {
         _dbContext = dbContext;
         _currentUser = currentUser;
         _authorizationService = authorizationService;
+        _notificationService = notificationService;
         _logger = logger;
     }
 
@@ -51,6 +54,9 @@ public class StartPreparingOrderCommandHandler : IRequestHandler<StartPreparingO
         await _dbContext.SaveChangesAsync(cancellationToken);
 
         _logger.LogInformation("Order {OrderId} was successfully accepted by the restaurant.", order.Id);
+
+        await _notificationService.NotifyCustomerOfOrderStatusAsync(order.CustomerUserId, order.Id, order.Status,
+            "The restaurant accepted your order and is preparing it.");
 
         return new StartPreparingOrderResponse(true);
     }

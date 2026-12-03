@@ -51,6 +51,9 @@ namespace OrderFlow.Application.Features.Orders.UpdatePaymentStatus
                     order.RestaurantId,
                     order.Id,
                     order.TotalAmount);
+
+                await _notificationService.NotifyCustomerOfOrderStatusAsync(order.CustomerUserId, order.Id, order.Status,
+                    "Payment received. Waiting for the restaurant to accept your order.");
             }
             else if (order.Payment == PaymentStatus.RefundRequired)
             {
@@ -59,6 +62,9 @@ namespace OrderFlow.Application.Features.Orders.UpdatePaymentStatus
             else
             {
                 _logger.LogWarning("Payment rejected for Order {OrderId}. The order was cancelled.", order.Id);
+
+                await _notificationService.NotifyCustomerOfOrderStatusAsync(order.CustomerUserId, order.Id, order.Status,
+                    "Your payment was declined, so the order was cancelled.");
             }
         }
 

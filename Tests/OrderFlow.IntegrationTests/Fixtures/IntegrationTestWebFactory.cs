@@ -6,7 +6,9 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using OrderFlow.Api;
+using OrderFlow.Application.Abstractions;
 using OrderFlow.Infrastructure.Persistence;
 using OrderFlow.IntegrationTests.Features.Auth;
 using Testcontainers.MsSql;
@@ -26,8 +28,6 @@ namespace OrderFlow.IntegrationTests.Fixtures
             Serilog.Log.Logger = new Serilog.LoggerConfiguration().CreateLogger();
             builder.UseEnvironment("Testing");
 
-            // Program.cs reads the Redis address while it registers services (SignalR backplane).
-            // UseSetting is applied that early; ConfigureAppConfiguration below comes too late for it.
             builder.UseSetting("Redis:ConnectionString", _redisContainer.GetConnectionString());
 
             builder.ConfigureTestServices(services =>
@@ -50,6 +50,10 @@ namespace OrderFlow.IntegrationTests.Fixtures
                     .AddScheme<AuthenticationSchemeOptions, TestAuthHandler>("TestAuth", options => { });
 
                 services.AddMassTransitTestHarness();
+
+                services.RemoveAll<IOrderNotificationService>();
+                services.AddSingleton<RecordingNotificationService>();
+                services.AddSingleton<IOrderNotificationService>(sp => sp.GetRequiredService<RecordingNotificationService>());
             });
 
             builder.ConfigureAppConfiguration((context, configBuilder) =>

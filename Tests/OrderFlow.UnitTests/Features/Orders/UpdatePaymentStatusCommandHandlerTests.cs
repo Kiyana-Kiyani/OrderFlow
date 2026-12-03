@@ -67,6 +67,28 @@ namespace OrderFlow.UnitTests.Features.Orders
             _notificationMock.Verify(
                 n => n.NotifyRestaurantOfNewOrderAsync(order.RestaurantId, order.Id, order.TotalAmount),
                 Times.Once);
+            _notificationMock.Verify(
+                n => n.NotifyCustomerOfOrderStatusAsync(order.CustomerUserId, order.Id, OrderStatus.Created, It.IsAny<string>()),
+                Times.Once);
+        }
+
+        [Fact]
+        public async Task PaymentFailed_ShouldTellTheCustomer_TheOrderWasCancelled()
+        {
+            var ct = TestContext.Current.CancellationToken;
+
+            var order = new CustomerOrder(Guid.NewGuid(), Guid.NewGuid(), "Sushi Bar", "Berlin", 52.5, 13.4);
+            _dbContext.CustomerOrders.Add(order);
+            await _dbContext.SaveChangesAsync(ct);
+
+            await _handler.Handle(new UpdatePaymentStatusCommand(order.Id, IsSucceeded: false), ct);
+
+            _notificationMock.Verify(
+                n => n.NotifyCustomerOfOrderStatusAsync(order.CustomerUserId, order.Id, OrderStatus.Cancelled, It.IsAny<string>()),
+                Times.Once);
+            _notificationMock.Verify(
+                n => n.NotifyRestaurantOfNewOrderAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<decimal>()),
+                Times.Never);
         }
 
         [Fact]

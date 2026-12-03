@@ -11,15 +11,18 @@ public class AcceptDeliveryJobCommandHandler : IRequestHandler<AcceptDeliveryJob
 {
     private readonly IApplicationDbContext _dbContext;
     private readonly ICurrentUser _currentUser;
+    private readonly IOrderNotificationService _notificationService;
     private readonly ILogger<AcceptDeliveryJobCommandHandler> _logger;
 
     public AcceptDeliveryJobCommandHandler(
         IApplicationDbContext dbContext,
         ICurrentUser currentUser,
+        IOrderNotificationService notificationService,
         ILogger<AcceptDeliveryJobCommandHandler> logger)
     {
         _dbContext = dbContext;
         _currentUser = currentUser;
+        _notificationService = notificationService;
         _logger = logger;
     }
 
@@ -47,6 +50,9 @@ public class AcceptDeliveryJobCommandHandler : IRequestHandler<AcceptDeliveryJob
         }
 
         _logger.LogInformation("Order {OrderId} successfully claimed by Courier {CourierId}.", order.Id, _currentUser.UserId);
+
+        await _notificationService.NotifyCustomerOfOrderStatusAsync(order.CustomerUserId, order.Id, order.Status,
+            "A courier is on the way to the restaurant.");
 
         return new AcceptDeliveryJobResponse(true);
     }
