@@ -1,4 +1,5 @@
 ﻿using OrderFlow.Application.Abstractions;
+using OrderFlow.Contracts.Redis;
 using StackExchange.Redis;
 
 namespace OrderFlow.Infrastructure.Services
@@ -15,21 +16,16 @@ namespace OrderFlow.Infrastructure.Services
         public async Task TrackLocationAsync(Guid courierId, double latitude, double longitude)
         {
             string courierIdStr = courierId.ToString();
-            string geoKey = "couriers:locations";
-            string presenceKey = $"presence:courier:{courierIdStr}";
+            await _redisDb.GeoAddAsync(CourierRedisKeys.Locations, longitude, latitude, courierIdStr);
 
-            await _redisDb.GeoAddAsync(geoKey, longitude, latitude, courierIdStr);
-            await _redisDb.StringSetAsync(presenceKey, "Online", TimeSpan.FromMinutes(2));
+            await _redisDb.KeyExpireAsync(CourierRedisKeys.Presence(courierIdStr), CourierRedisKeys.PresenceTtl);
         }
         public async Task RemoveFromLiveTrackingAsync(Guid courierId)
         {
             string courierIdStr = courierId.ToString();
-            string geoKey = "couriers:locations";
-            string presenceKey = $"presence:courier:{courierIdStr}";
 
-            await _redisDb.GeoRemoveAsync(geoKey, courierIdStr);
-            await _redisDb.KeyDeleteAsync(presenceKey);
+            await _redisDb.GeoRemoveAsync(CourierRedisKeys.Locations, courierIdStr);
+            await _redisDb.KeyDeleteAsync(CourierRedisKeys.Presence(courierIdStr));
         }
-
     }
 }
