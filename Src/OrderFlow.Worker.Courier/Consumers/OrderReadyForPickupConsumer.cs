@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Logging;
 using OrderFlow.Contracts.Hubs;
 using OrderFlow.Contracts.IntegrationEvents;
+using OrderFlow.Contracts.Redis;
 using OrderFlow.Worker.Courier.Abstractions;
 using StackExchange.Redis;
 
@@ -31,18 +32,23 @@ namespace OrderFlow.Worker.Courier.Consumers
             var message = context.Message;
             _logger.LogInformation("Worker received OrderReady event for Order ID: {OrderId}", message.OrderId);
 
-            string geoKey = "couriers:locations";
             double restaurantLng = message.RestaurantLongitude;
             double restaurantLat = message.RestaurantLatitude;
 
-            var nearbyCouriers = await _redisDb.GeoSearchAsync(geoKey, restaurantLng, restaurantLat, new GeoSearchCircle(3, GeoUnit.Kilometers));
+            var radiusKm = CourierRedisKeys.NearSearchRadiusKm;
+            var nearbyCouriers = await _redisDb.GeoSearchAsync(CourierRedisKeys.Locations, restaurantLng, restaurantLat,
+                new GeoSearchCircle(radiusKm, GeoUnit.Kilometers));
+
             if (nearbyCouriers.Length == 0)
             {
-                _logger.LogWarning("No couriers found within 3km radius for Order {OrderId}.", message.OrderId);
-                nearbyCouriers = await _redisDb.GeoSearchAsync(geoKey, restaurantLng, restaurantLat, new GeoSearchCircle(6, GeoUnit.Kilometers));
+                _logger.LogWarning("No couriers found within {Radius} km for Order {OrderId}. Searching wider.", radiusKm, message.OrderId);
 
+                radiusKm = CourierRedisKeys.WideSearchRadiusKm;
+                nearbyCouriers = await _redisDb.GeoSearchAsync(CourierRedisKeys.Locations, restaurantLng, restaurantLat,
+                    new GeoSearchCircle(radiusKm, GeoUnit.Kilometers));
             }
-            _logger.LogInformation("Found {Count} couriers within 5km. Assessing presence status...", nearbyCouriers.Length);
+
+            _logger.LogInformation("Found {Count} couriers within {Radius} km. Checking who is online...", nearbyCouriers.Length, radiusKm);
 
             var notificationPayload = new
             {
@@ -56,9 +62,7 @@ namespace OrderFlow.Worker.Courier.Consumers
             foreach (var courierResult in nearbyCouriers)
             {
                 string courierId = courierResult.Member.ToString()!;
-                string presenceKey = $"presence:courier:{courierId}";
-
-                string? presenceStatus = await _redisDb.StringGetAsync(presenceKey);
+                string? presenceStatus = await _redisDb.StringGetAsync(CourierRedisKeys.Presence(courierId));
                 bool isOnline = presenceStatus == "Online";
 
                 if (isOnline)
