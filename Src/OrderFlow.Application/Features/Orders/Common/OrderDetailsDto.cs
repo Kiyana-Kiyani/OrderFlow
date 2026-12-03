@@ -15,6 +15,17 @@ namespace OrderFlow.Application.Features.Orders.Common
         double CustomerLatitude,
         double CustomerLongitude,
         Guid? CourierUserId,
+        OrderTimelineDto Timeline,
         IReadOnlyList<OrderItemDto> Items
+    );
+
+    public record OrderTimelineDto(
+        DateTime? PaidAtUtc,
+        DateTime? AcceptedAtUtc,
+        DateTime? ReadyAtUtc,
+        DateTime? CourierAssignedAtUtc,
+        DateTime? PickedUpAtUtc,
+        DateTime? DeliveredAtUtc,
+        DateTime? CancelledAtUtc
     );
 }

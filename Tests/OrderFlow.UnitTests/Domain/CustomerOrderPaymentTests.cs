@@ -42,6 +42,36 @@ namespace OrderFlow.UnitTests.Domain
         }
 
         [Fact]
+        public void EachStep_ShouldRecordWhenItHappened()
+        {
+            var courierId = Guid.NewGuid();
+            var before = DateTime.UtcNow;
+            var order = CreateOrder();
+
+            order.MarkPaymentAsSucceeded();
+            order.StartPreparing();
+            order.TransitionToReadyForPickup();
+            order.AssignCourier(courierId);
+            order.TransitionToOutForDelivery(courierId);
+            order.TransitionToDelivered(courierId);
+
+            new[] { order.PaidAt, order.AcceptedAt, order.ReadyAt, order.CourierAssignedAt, order.PickedUpAt, order.DeliveredAt }
+                .Should().AllSatisfy(t => t.Should().NotBeNull().And.BeOnOrAfter(before));
+            order.CancelledAt.Should().BeNull();
+        }
+
+        [Fact]
+        public void Cancel_ShouldRecordCancelledAt()
+        {
+            var order = CreateOrder();
+
+            order.Cancel();
+
+            order.CancelledAt.Should().NotBeNull();
+            order.PaidAt.Should().BeNull();
+        }
+
+        [Fact]
         public void Reject_OnPaidOrder_ShouldCancelOrder_AndMarkRefundRequired()
         {
             var order = CreateOrder();

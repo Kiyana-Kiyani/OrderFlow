@@ -35,6 +35,7 @@ namespace OrderFlow.Application.Features.Orders.GetOrderById
                     x.CustomerLatitude,
                     x.CustomerLongitude,
                     x.CourierUserId == Guid.Empty ? null : x.CourierUserId,
+                    new OrderTimelineDto(x.PaidAt, x.AcceptedAt, x.ReadyAt, x.CourierAssignedAt, x.PickedUpAt, x.DeliveredAt, x.CancelledAt),
                     x.OrderItems.Select(i => new OrderItemDto(
                         i.MenuItemId,
                         i.MenuItemName,

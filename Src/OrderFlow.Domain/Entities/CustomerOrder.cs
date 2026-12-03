@@ -38,6 +38,13 @@ namespace OrderFlow.Domain.Entities
         public double CustomerLongitude { get; private set; }
         public IReadOnlyCollection<OrderItem> OrderItems => _orderItems;
         public byte[] RowVersion { get; private set; } = Array.Empty<byte>();
+        public DateTime? PaidAt { get; private set; }
+        public DateTime? AcceptedAt { get; private set; }
+        public DateTime? ReadyAt { get; private set; }
+        public DateTime? CourierAssignedAt { get; private set; }
+        public DateTime? PickedUpAt { get; private set; }
+        public DateTime? DeliveredAt { get; private set; }
+        public DateTime? CancelledAt { get; private set; }
 
         private void RecalculateTotalAmount()
         {
@@ -94,10 +101,12 @@ namespace OrderFlow.Domain.Entities
             if (Status == OrderStatus.Cancelled)
             {
                 Payment = PaymentStatus.RefundRequired;
+                PaidAt = DateTime.UtcNow;
                 return;
             }
 
             Payment = PaymentStatus.Succeeded;
+            PaidAt = DateTime.UtcNow;
         }
 
         public void MarkPaymentAsFailed()
@@ -107,6 +116,7 @@ namespace OrderFlow.Domain.Entities
 
             Payment = PaymentStatus.Failed;
             Status = OrderStatus.Cancelled;
+            CancelledAt = DateTime.UtcNow;
         }
 
         public void StartPreparing()
@@ -118,6 +128,7 @@ namespace OrderFlow.Domain.Entities
                 throw new OrderStateException("Order is not in a valid state to start preparing.");
 
             Status = OrderStatus.Preparing;
+            AcceptedAt = DateTime.UtcNow;
         }
 
         // The restaurant can't cook this order (closed, out of stock). It is already paid, so the money must go back.
@@ -131,6 +142,7 @@ namespace OrderFlow.Domain.Entities
 
             Status = OrderStatus.Cancelled;
             Payment = PaymentStatus.RefundRequired;
+            CancelledAt = DateTime.UtcNow;
         }
 
         public void Cancel()
@@ -142,6 +154,7 @@ namespace OrderFlow.Domain.Entities
                 throw new OrderStateException("Only pending orders can be canceled.");
 
             Status = OrderStatus.Cancelled;
+            CancelledAt = DateTime.UtcNow;
         }
 
         public void TransitionToReadyForPickup()
@@ -149,6 +162,7 @@ namespace OrderFlow.Domain.Entities
             if (Status != OrderStatus.Preparing)
                 throw new OrderStateException("Only orders that are being prepared can be sent.");
             Status = OrderStatus.ReadyForPickup;
+            ReadyAt = DateTime.UtcNow;
         }
         public void AssignCourier(Guid courierId)
         {
@@ -162,6 +176,7 @@ namespace OrderFlow.Domain.Entities
                 throw new OrderStateException("This order has already been claimed by another courier.");
 
             CourierUserId = courierId;
+            CourierAssignedAt = DateTime.UtcNow;
         }
         public void TransitionToOutForDelivery(Guid courierId)
         {
@@ -172,6 +187,7 @@ namespace OrderFlow.Domain.Entities
                 throw new OrderStateException("Only the assigned courier can pick up this order.");
 
             Status = OrderStatus.OutForDelivery;
+            PickedUpAt = DateTime.UtcNow;
         }
         public void TransitionToDelivered(Guid courierId)
         {
@@ -182,6 +198,7 @@ namespace OrderFlow.Domain.Entities
                 throw new OrderStateException("Only the assigned courier can finalize this delivery.");
 
             Status = OrderStatus.Delivered;
+            DeliveredAt = DateTime.UtcNow;
         }
     }
 }
