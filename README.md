@@ -56,6 +56,34 @@ OrderFlow/
 * **`OrderFlow.Worker.Courier`** consumes ready orders. It looks up nearby couriers using Redis GEO queries (`ICourierTrackerService`) and sends dispatch invites through the push notification abstraction (currently a logging stub).
 * Couriers send their position via the `UpdateLocationCommand`, which updates their location in Redis.
 
+### 4. Live Updates (SignalR hub contract)
+
+Connect to **`/hubs/orders?access_token=<JWT>`**. The server puts the connection into groups based on the token's roles, so a client only receives its own events.
+
+| Role | Group | Event | Payload |
+|---|---|---|---|
+| Customer | `Customer_{userId}` | `ReceiveStatusUpdate` | `{ orderId, status, message }` |
+| Owner | `Restaurant_{restaurantId}` | `ReceiveNewOrder` | `{ orderId, totalAmount }` (sent after payment succeeds) |
+| Owner | `Restaurant_{restaurantId}` | `ReceiveOrderStatusUpdate` | `{ orderId, status }` (sent on `Delivered`) |
+| Courier | `Courier_{userId}` | `ReceiveAvailableOrder` | `{ orderId, restaurantName, restaurantAddress, deliveryAddress }` |
+
+`status` is the `OrderStatus` name as text: `Created`, `Preparing`, `ReadyForPickup`, `OutForDelivery`, `Delivered` or `Cancelled`.
+
+The customer gets a `ReceiveStatusUpdate` when:
+
+| Moment | `status` |
+|---|---|
+| Payment succeeded | `Created` |
+| Payment declined | `Cancelled` |
+| Restaurant accepts the order | `Preparing` |
+| Restaurant rejects the order (a refund is required) | `Cancelled` |
+| Order is ready, looking for a courier | `ReadyForPickup` |
+| A courier accepted the job | `ReadyForPickup` |
+| Courier picked up the order | `OutForDelivery` |
+| Order delivered | `Delivered` |
+
+Live messages are **best effort**. They are sent only after the change is saved, and a SignalR failure never fails the request. The source of truth is `GET /api/v1/orders/{id}`, which also returns a `timeline` with the time of each step. A client should reload it after reconnecting.
+
 ---
 
 ##  Identity & Security Pipeline
