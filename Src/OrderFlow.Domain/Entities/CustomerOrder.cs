@@ -120,6 +120,19 @@ namespace OrderFlow.Domain.Entities
             Status = OrderStatus.Preparing;
         }
 
+        // The restaurant can't cook this order (closed, out of stock). It is already paid, so the money must go back.
+        public void Reject()
+        {
+            if (Payment != PaymentStatus.Succeeded)
+                throw new OrderStateException("Only paid orders can be rejected.");
+
+            if (Status != OrderStatus.Created)
+                throw new OrderStateException("Only orders that are not being prepared yet can be rejected.");
+
+            Status = OrderStatus.Cancelled;
+            Payment = PaymentStatus.RefundRequired;
+        }
+
         public void Cancel()
         {
             if (Payment == PaymentStatus.Succeeded)
