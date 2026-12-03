@@ -45,7 +45,6 @@ public class CourierPresenceTests : BaseIntegrationTest
 
         await TrackLocationAsync(courierId);
 
-        // Without a connection, SignalR messages would be lost. The worker must send a push instead.
         (await _redis.KeyExistsAsync(PresenceKey(courierId))).Should().BeFalse();
         (await _redis.GeoPositionAsync("couriers:locations", courierId.ToString())).Should().NotBeNull(
             "the location is still stored, so the courier can get push notifications");
@@ -57,7 +56,6 @@ public class CourierPresenceTests : BaseIntegrationTest
         var courierId = Guid.NewGuid();
         await _redis.StringSetAsync(PresenceKey(courierId), "Online", TimeSpan.FromMinutes(30));
 
-        // A user can have several roles. Here "Courier" is the second one.
         var user = new ClaimsPrincipal(new ClaimsIdentity(new[]
         {
             new Claim(ClaimTypes.NameIdentifier, courierId.ToString()),
@@ -67,7 +65,8 @@ public class CourierPresenceTests : BaseIntegrationTest
 
         var filter = new OrderHubFilter(
             Factory.Services.GetRequiredService<IConnectionMultiplexer>(),
-            NullLogger<OrderHubFilter>.Instance);
+            NullLogger<OrderHubFilter>.Instance,
+            Factory.Services.GetRequiredService<IServiceScopeFactory>());
 
         var context = new HubLifetimeContext(new FakeCallerContext(user), Factory.Services, new OrderHub());
 
@@ -87,7 +86,6 @@ public class CourierPresenceTests : BaseIntegrationTest
 
     private static string PresenceKey(Guid courierId) => $"presence:courier:{courierId}";
 
-    // The smallest possible SignalR connection: only the user matters for the hub filter.
     private sealed class FakeCallerContext(ClaimsPrincipal user) : HubCallerContext
     {
         public override string ConnectionId => "test-connection";
