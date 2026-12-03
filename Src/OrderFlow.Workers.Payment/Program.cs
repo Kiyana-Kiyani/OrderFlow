@@ -14,12 +14,17 @@ namespace OrderFlow.Workers.Payment
             var rabbitMq = builder.Configuration.GetSection("RabbitMQ");
             var seq = builder.Configuration.GetSection("Seq");
 
-            builder.Services.AddSerilog((services, configuration) => configuration
-                .ReadFrom.Configuration(builder.Configuration)
-                .Enrich.FromLogContext()
-                .Enrich.WithProperty("Application", "PaymentWorker")
-                .WriteTo.Console()
-                .WriteTo.Seq(seq["Url"]!));
+            builder.Services.AddSerilog((services, configuration) =>
+            {
+                configuration
+                    .ReadFrom.Configuration(builder.Configuration)
+                    .Enrich.FromLogContext()
+                    .Enrich.WithProperty("Application", "PaymentWorker")
+                    .WriteTo.Console();
+
+                if (!string.IsNullOrWhiteSpace(seq["Url"]))
+                    configuration.WriteTo.Seq(seq["Url"]!);
+            });
 
             builder.Services.AddMassTransit(x =>
             {
