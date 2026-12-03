@@ -2,6 +2,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using OrderFlow.Api.Contracts.Auth;
+using OrderFlow.Application.Features.Auth.GetCurrentUser;
 using OrderFlow.Application.Features.Auth.Login;
 using OrderFlow.Application.Features.Auth.Logout;
 using OrderFlow.Application.Features.Auth.RefreshToken;
@@ -53,6 +54,15 @@ namespace OrderFlow.Api.Controllers
 
 
             return Ok(new LoginUserResponse(result.UserId!.Value, result.Token!, result.RefreshToken!));
+        }
+
+        [HttpGet("me")]
+        [Authorize]
+        [ProducesResponseType(typeof(CurrentUserResponse), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        public async Task<ActionResult<CurrentUserResponse>> Me(CancellationToken cancellationToken)
+        {
+            return Ok(await _sender.Send(new GetCurrentUserQuery(), cancellationToken));
         }
 
         [HttpPost("logout")]
