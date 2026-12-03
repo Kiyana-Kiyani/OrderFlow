@@ -1,17 +1,21 @@
 ﻿using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using OrderFlow.Application.Common.Models;
 using OrderFlow.Application.Features.Restaurant.ActivateRestaurant;
 using OrderFlow.Application.Features.Restaurant.ChangeRestaurantAddress;
 using OrderFlow.Application.Features.Restaurant.ChangeRestaurantDescription;
 using OrderFlow.Application.Features.Restaurant.ChangeRestaurantName;
 using OrderFlow.Application.Features.Restaurant.CreateRestaurant;
 using OrderFlow.Application.Features.Restaurant.DeactivateRestaurant;
+using OrderFlow.Application.Features.Restaurant.GetMyRestaurants;
 using OrderFlow.Application.Features.Restaurant.GetRestaurantById;
+using OrderFlow.Application.Features.Restaurant.GetRestaurantOrders;
 using OrderFlow.Application.Features.Restaurant.GetRestaurants;
 using OrderFlow.Application.Features.Restaurant.MarkOrderReadyForPickup;
 using OrderFlow.Application.Features.Restaurant.RemoveRestaurant;
 using OrderFlow.Application.Features.Restaurant.StartPreparingOrder;
+using OrderFlow.Domain.Enums;
 
 
 namespace OrderFlow.Api.Controllers
@@ -42,6 +46,31 @@ namespace OrderFlow.Api.Controllers
         {
             var response = await _sender.Send(new GetRestaurantByIdQuery(id), cancellationToken);
             return Ok(response);
+        }
+
+        [HttpGet("mine")]
+        [Authorize(Roles = "Owner")]
+        [ProducesResponseType(typeof(IEnumerable<GetRestaurantsResponse>), StatusCodes.Status200OK)]
+        public async Task<ActionResult<IEnumerable<GetRestaurantsResponse>>> GetMine(CancellationToken cancellationToken)
+        {
+            return Ok(await _sender.Send(new GetMyRestaurantsQuery(), cancellationToken));
+        }
+
+        [HttpGet("{restaurantId:guid}/orders")]
+        [Authorize(Roles = "Admin,Owner")]
+        [ProducesResponseType(typeof(PagedResult<RestaurantOrderDto>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+        public async Task<ActionResult<PagedResult<RestaurantOrderDto>>> GetOrders(
+            Guid restaurantId,
+            [FromQuery] OrderStatus? status = null,
+            [FromQuery] int page = 1,
+            [FromQuery] int pageSize = PagingExtensions.DefaultPageSize,
+            CancellationToken cancellationToken = default)
+        {
+            var query = new GetRestaurantOrdersQuery(restaurantId, status, page, pageSize);
+            return Ok(await _sender.Send(query, cancellationToken));
         }
 
         [HttpDelete("{id:guid}")]
