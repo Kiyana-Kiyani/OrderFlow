@@ -1,7 +1,7 @@
-using FluentAssertions;
+﻿using FluentAssertions;
 using OrderFlow.Worker.Payment.Consumers;
 
-namespace OrderFlow.UnitTests.Workers
+namespace OrderFlow.Worker.Payment.Tests.Simulation
 {
     public class PaymentSimulatorTests
     {
