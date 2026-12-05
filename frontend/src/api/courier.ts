@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import type { OrderStatus } from '@/api/orders'
 import { apiGet, apiPost } from '@/lib/api'
 
 export type VehicleType = 'Bicycle' | 'Scooter' | 'Motorcycle' | 'Car'
@@ -41,4 +42,37 @@ export function useAvailableJobs(enabled: boolean) {
 
 export function acceptJob(orderId: string) {
   return apiPost<void>(`/api/v1/couriers/orders/${orderId}/accept`)
+}
+
+export type Delivery = {
+  orderId: string
+  status: OrderStatus
+  restaurantName: string
+  restaurantAddress: string
+  customerAddress: string
+  totalAmount: number
+  createdAtUtc: string
+}
+
+export function useMyDeliveries() {
+  return useQuery({
+    queryKey: ['courier', 'deliveries'],
+    queryFn: () => apiGet<Delivery[]>('/api/v1/couriers/me/deliveries'),
+  })
+}
+
+export type DeliveryAction = 'pickup' | 'complete'
+
+export function nextDeliveryAction(status: OrderStatus): DeliveryAction | null {
+  if (status === 'ReadyForPickup') {
+    return 'pickup'
+  }
+  if (status === 'OutForDelivery') {
+    return 'complete'
+  }
+  return null
+}
+
+export function runDeliveryAction(orderId: string, action: DeliveryAction) {
+  return apiPost<void>(`/api/v1/couriers/orders/${orderId}/${action}`)
 }
