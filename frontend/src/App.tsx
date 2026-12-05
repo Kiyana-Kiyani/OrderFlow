@@ -1,11 +1,13 @@
 import { Route, Routes } from 'react-router'
 import { RequireAuth } from '@/auth/RequireAuth'
 import { Layout } from '@/components/Layout'
+import { CheckoutPage } from '@/pages/CheckoutPage'
 import { CourierDashboardPage } from '@/pages/CourierDashboardPage'
 import { HomePage } from '@/pages/HomePage'
 import { LoginPage } from '@/pages/LoginPage'
 import { MyOrdersPage } from '@/pages/MyOrdersPage'
 import { NotFoundPage } from '@/pages/NotFoundPage'
+import { OrderDetailsPage } from '@/pages/OrderDetailsPage'
 import { OwnerDashboardPage } from '@/pages/OwnerDashboardPage'
 import { RegisterPage } from '@/pages/RegisterPage'
 import { RestaurantPage } from '@/pages/RestaurantPage'
@@ -25,6 +27,22 @@ function App() {
           element={
             <RequireAuth roles={['Customer']}>
               <MyOrdersPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="orders/:orderId"
+          element={
+            <RequireAuth roles={['Customer']}>
+              <OrderDetailsPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="checkout"
+          element={
+            <RequireAuth roles={['Customer']}>
+              <CheckoutPage />
             </RequireAuth>
           }
         />

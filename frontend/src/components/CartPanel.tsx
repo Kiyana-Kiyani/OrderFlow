@@ -1,4 +1,5 @@
 import { Minus, Plus } from 'lucide-react'
+import { Link } from 'react-router'
 import { useCart } from '@/cart/CartContext'
 import { cartTotal } from '@/cart/cartReducer'
 import { Button } from '@/components/ui/button'
@@ -52,10 +53,13 @@ export function CartPanel() {
               <span>Total</span>
               <span>{formatPrice(cartTotal(cart))}</span>
             </div>
+            <Button asChild className="mt-4 w-full">
+              <Link to="/checkout">Go to checkout</Link>
+            </Button>
             <Button
               variant="ghost"
               size="sm"
-              className="mt-2"
+              className="mt-2 w-full"
               onClick={() => dispatch({ type: 'clear' })}
             >
               Clear cart
