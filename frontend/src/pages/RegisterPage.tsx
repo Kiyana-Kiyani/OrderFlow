@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router'
 import { useAuth } from '@/auth/AuthContext'
+import { FieldError } from '@/components/FieldError'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -115,11 +116,4 @@ export function RegisterPage() {
       </Card>
     </section>
   )
-}
-
-function FieldError({ messages }: { messages?: string[] }) {
-  if (!messages?.length) {
-    return null
-  }
-  return <p className="text-destructive text-sm">{messages.join(' ')}</p>
 }

@@ -1,3 +1,4 @@
+import { Link } from 'react-router'
 import { useRestaurants, type Restaurant } from '@/api/restaurants'
 import { Button } from '@/components/ui/button'
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -36,13 +37,15 @@ export function RestaurantsPage() {
 
 function RestaurantCard({ restaurant }: { restaurant: Restaurant }) {
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{restaurant.name}</CardTitle>
-        <CardDescription>{restaurant.address}</CardDescription>
-        {restaurant.description && <p className="text-sm">{restaurant.description}</p>}
-      </CardHeader>
-    </Card>
+    <Link to={`/restaurants/${restaurant.id}`} className="block rounded-xl">
+      <Card className="h-full transition-colors hover:bg-muted/50">
+        <CardHeader>
+          <CardTitle>{restaurant.name}</CardTitle>
+          <CardDescription>{restaurant.address}</CardDescription>
+          {restaurant.description && <p className="text-sm">{restaurant.description}</p>}
+        </CardHeader>
+      </Card>
+    </Link>
   )
 }
 

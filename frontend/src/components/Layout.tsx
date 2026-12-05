@@ -1,6 +1,10 @@
 import { Link, NavLink, Outlet, useNavigate } from 'react-router'
+import { ShoppingCart } from 'lucide-react'
 import { useAuth } from '@/auth/AuthContext'
+import { useCart } from '@/cart/CartContext'
+import { cartCount } from '@/cart/cartReducer'
 import { Button } from '@/components/ui/button'
+import { useOrderStatusUpdates } from '@/realtime/useOrderStatusUpdates'
 
 function navClass({ isActive }: { isActive: boolean }) {
   return isActive ? 'font-medium text-foreground' : 'text-muted-foreground hover:text-foreground'
@@ -8,6 +12,9 @@ function navClass({ isActive }: { isActive: boolean }) {
 
 export function Layout() {
   const { user, signOut } = useAuth()
+  const { cart } = useCart()
+  const itemsInCart = cartCount(cart)
+  useOrderStatusUpdates(user?.roles.includes('Customer') ? user.userId : null)
   const navigate = useNavigate()
 
   async function handleSignOut() {
@@ -41,6 +48,16 @@ export function Layout() {
             </NavLink>
           )}
           <div className="ml-auto flex items-center gap-4">
+            {cart.restaurant && (
+              <Link
+                to={`/restaurants/${cart.restaurant.id}`}
+                className="flex items-center gap-1 text-sm"
+                aria-label={`Cart, ${itemsInCart} items`}
+              >
+                <ShoppingCart className="size-4" />
+                {itemsInCart}
+              </Link>
+            )}
             {user ? (
               <>
                 <span className="text-muted-foreground text-sm">{user.email}</span>
