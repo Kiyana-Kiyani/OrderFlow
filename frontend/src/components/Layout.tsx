@@ -11,8 +11,8 @@ export function Layout() {
   const navigate = useNavigate()
 
   async function handleSignOut() {
+    navigate('/', { replace: true })
     await signOut()
-    navigate('/')
   }
 
   return (
@@ -25,6 +25,21 @@ export function Layout() {
           <NavLink to="/restaurants" className={navClass}>
             Restaurants
           </NavLink>
+          {user?.roles.includes('Customer') && (
+            <NavLink to="/orders" className={navClass}>
+              My orders
+            </NavLink>
+          )}
+          {user?.roles.includes('Owner') && (
+            <NavLink to="/owner" className={navClass}>
+              My restaurants
+            </NavLink>
+          )}
+          {user?.roles.includes('Courier') && (
+            <NavLink to="/courier" className={navClass}>
+              Deliveries
+            </NavLink>
+          )}
           <div className="ml-auto flex items-center gap-4">
             {user ? (
               <>
