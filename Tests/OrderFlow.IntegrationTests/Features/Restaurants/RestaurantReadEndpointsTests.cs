@@ -60,6 +60,26 @@ public class RestaurantReadEndpointsTests : BaseIntegrationTest
     }
 
     [Fact]
+    public async Task RestaurantOrders_ShouldListRejectedOrders_UnderCancelled()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var ownerId = Guid.NewGuid();
+        var restaurant = new Restaurant(ownerId, "Rejecting Kitchen", "Berlin F", 52.5, 13.4);
+
+        var rejected = NewOrder(restaurant.Id);
+        rejected.MarkPaymentAsSucceeded();
+        rejected.Reject();
+        var unpaidCancelled = NewOrder(restaurant.Id);
+        unpaidCancelled.Cancel();
+
+        await SeedAsync(restaurant, rejected, unpaidCancelled);
+        ActAs(ownerId, "Owner");
+
+        var cancelled = await GetOrderIdsAsync($"/api/v1/restaurants/{restaurant.Id}/orders?status=Cancelled", ct);
+        cancelled.Should().Equal(new[] { rejected.Id }, "a rejected order was paid, so the kitchen saw it and must keep seeing it");
+    }
+
+    [Fact]
     public async Task RestaurantOrders_ShouldReturn403_ForAnotherOwner()
     {
         var ct = TestContext.Current.CancellationToken;
