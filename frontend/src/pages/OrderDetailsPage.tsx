@@ -1,7 +1,9 @@
 import { Link, useParams } from 'react-router'
-import { useOrder } from '@/api/orders'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { canCancel, cancelOrder, useOrder } from '@/api/orders'
 import { OrderStatusBadge } from '@/components/OrderStatusBadge'
 import { OrderTimeline } from '@/components/OrderTimeline'
+import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ApiError } from '@/lib/api'
@@ -10,6 +12,18 @@ import { formatDateTime, formatPrice } from '@/lib/format'
 export function OrderDetailsPage() {
   const { orderId = '' } = useParams()
   const { data: order, isPending, isError, error } = useOrder(orderId)
+  const queryClient = useQueryClient()
+
+  const cancel = useMutation({
+    mutationFn: () => cancelOrder(orderId),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ['orders'] }),
+  })
+
+  function handleCancel() {
+    if (window.confirm('Cancel this order?')) {
+      cancel.mutate()
+    }
+  }
 
   if (isPending) {
     return (
@@ -46,6 +60,24 @@ export function OrderDetailsPage() {
       <p className="text-sm text-muted-foreground">
         Ordered {formatDateTime(order.createdAtUtc)} · Deliver to {order.customerAddress}
       </p>
+
+      {canCancel(order) && (
+        <Button
+          variant="outline"
+          className="mt-4"
+          disabled={cancel.isPending}
+          onClick={handleCancel}
+        >
+          {cancel.isPending ? 'Cancelling…' : 'Cancel order'}
+        </Button>
+      )}
+      {cancel.isError && (
+        <p role="alert" className="mt-2 text-sm text-destructive">
+          {cancel.error instanceof ApiError
+            ? cancel.error.message
+            : 'Could not cancel the order. Please try again.'}
+        </p>
+      )}
 
       <div className="mt-8 grid gap-6 md:grid-cols-2">
         <Card>

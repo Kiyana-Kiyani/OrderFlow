@@ -91,3 +91,11 @@ export function useMyOrders(page: number, pageSize: number) {
     placeholderData: keepPreviousData,
   })
 }
+
+export function cancelOrder(orderId: string) {
+  return apiPost<void>(`/api/v1/orders/${orderId}/cancel`)
+}
+
+export function canCancel(order: Pick<OrderDetails, 'status' | 'payment'>) {
+  return order.status === 'Created' && order.payment !== 'Succeeded'
+}
