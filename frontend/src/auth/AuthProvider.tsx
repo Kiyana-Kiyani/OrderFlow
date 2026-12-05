@@ -1,12 +1,20 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { getCurrentUser, login, logout } from '@/api/auth'
 import { AuthContext } from '@/auth/AuthContext'
+import { setSessionExpiredHandler } from '@/lib/api'
 import { clearTokens, getTokens, saveTokens } from '@/lib/tokens'
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient()
   const [hasTokens, setHasTokens] = useState(() => getTokens() !== null)
+
+  useEffect(() => {
+    setSessionExpiredHandler(() => {
+      setHasTokens(false)
+      queryClient.clear()
+    })
+  }, [queryClient])
 
   const { data: user, isLoading } = useQuery({
     queryKey: ['currentUser'],

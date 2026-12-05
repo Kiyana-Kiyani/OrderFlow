@@ -1,4 +1,4 @@
-import { getTokens } from '@/lib/tokens'
+import { clearTokens, getTokens, saveTokens } from '@/lib/tokens'
 
 const baseUrl = import.meta.env.VITE_API_URL ?? ''
 
@@ -19,7 +19,19 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+type RefreshResponse = {
+  token: string
+  refreshToken: string
+}
+
+let refreshInFlight: Promise<boolean> | null = null
+let onSessionExpired: () => void = () => {}
+
+export function setSessionExpiredHandler(handler: () => void) {
+  onSessionExpired = handler
+}
+
+function send(method: string, path: string, body?: unknown) {
   const headers: Record<string, string> = {}
   const tokens = getTokens()
 
@@ -30,11 +42,54 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
     headers['Content-Type'] = 'application/json'
   }
 
-  const response = await fetch(`${baseUrl}${path}`, {
+  return fetch(`${baseUrl}${path}`, {
     method,
     headers,
     body: body === undefined ? undefined : JSON.stringify(body),
   })
+}
+
+async function refreshTokens(): Promise<boolean> {
+  const tokens = getTokens()
+  if (!tokens) {
+    return false
+  }
+
+  const response = await fetch(`${baseUrl}/api/v1/auth/refresh`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ expiredToken: tokens.accessToken, refreshToken: tokens.refreshToken }),
+  })
+
+  if (!response.ok) {
+    return false
+  }
+
+  const result = (await response.json()) as RefreshResponse
+  saveTokens({ accessToken: result.token, refreshToken: result.refreshToken })
+  return true
+}
+
+function refreshOnce(): Promise<boolean> {
+  refreshInFlight ??= refreshTokens()
+    .catch(() => false)
+    .finally(() => {
+      refreshInFlight = null
+    })
+  return refreshInFlight
+}
+
+async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  let response = await send(method, path, body)
+
+  if (response.status === 401 && getTokens() && !path.startsWith('/api/v1/auth/login')) {
+    if (await refreshOnce()) {
+      response = await send(method, path, body)
+    } else {
+      clearTokens()
+      onSessionExpired()
+    }
+  }
 
   if (!response.ok) {
     throw await toApiError(response)
