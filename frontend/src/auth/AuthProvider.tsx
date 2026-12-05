@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { getCurrentUser, login, logout } from '@/api/auth'
+import { getCurrentUser, login, logout, register } from '@/api/auth'
 import { AuthContext } from '@/auth/AuthContext'
 import { setSessionExpiredHandler } from '@/lib/api'
 import { clearTokens, getTokens, saveTokens } from '@/lib/tokens'
@@ -30,6 +30,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setHasTokens(true)
   }
 
+  async function signUp(email: string, password: string) {
+    const result = await register(email, password)
+    saveTokens({ accessToken: result.token, refreshToken: result.refreshToken })
+    await queryClient.fetchQuery({ queryKey: ['currentUser'], queryFn: getCurrentUser })
+    setHasTokens(true)
+  }
+
   async function signOut() {
     try {
       await logout()
@@ -42,7 +49,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   return (
     <AuthContext.Provider
-      value={{ user: hasTokens ? (user ?? null) : null, isLoading, signIn, signOut }}
+      value={{ user: hasTokens ? (user ?? null) : null, isLoading, signIn, signOut, signUp }}
     >
       {children}
     </AuthContext.Provider>

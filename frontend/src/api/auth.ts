@@ -8,14 +8,18 @@ export type CurrentUser = {
   roles: Role[]
 }
 
-type LoginResponse = {
+type AuthResponse = {
   userId: string
   token: string
   refreshToken: string
 }
 
 export function login(email: string, password: string) {
-  return apiPost<LoginResponse>('/api/v1/auth/login', { email, password })
+  return apiPost<AuthResponse>('/api/v1/auth/login', { email, password })
+}
+
+export function register(email: string, password: string) {
+  return apiPost<AuthResponse>('/api/v1/auth/register', { email, password })
 }
 
 export function logout() {
