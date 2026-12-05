@@ -35,7 +35,8 @@ namespace OrderFlow.Application.Features.Restaurant.GetRestaurantOrders
                 throw new ForbiddenException("You can only see orders of your own restaurant.");
 
             var query = _dbContext.CustomerOrders.AsNoTracking()
-                .Where(o => o.RestaurantId == request.RestaurantId && o.Payment == PaymentStatus.Succeeded);
+                .Where(o => o.RestaurantId == request.RestaurantId
+                    && (o.Payment == PaymentStatus.Succeeded || o.Payment == PaymentStatus.RefundRequired));
 
             if (request.Status is not null)
                 query = query.Where(o => o.Status == request.Status);
