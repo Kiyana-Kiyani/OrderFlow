@@ -18,6 +18,7 @@ const tabs: { label: string; status: OrderStatus | null }[] = [
   { label: 'Ready', status: 'ReadyForPickup' },
   { label: 'On the way', status: 'OutForDelivery' },
   { label: 'Delivered', status: 'Delivered' },
+  { label: 'Cancelled', status: 'Cancelled' },
 ]
 
 export function RestaurantOrders({ restaurantId }: { restaurantId: string }) {
