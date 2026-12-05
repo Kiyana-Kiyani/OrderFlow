@@ -4,7 +4,7 @@ import { useAuth } from '@/auth/AuthContext'
 import { useCart } from '@/cart/CartContext'
 import { cartCount } from '@/cart/cartReducer'
 import { Button } from '@/components/ui/button'
-import { useOrderStatusUpdates } from '@/realtime/useOrderStatusUpdates'
+import { useLiveOrderUpdates } from '@/realtime/useLiveOrderUpdates'
 
 function navClass({ isActive }: { isActive: boolean }) {
   return isActive ? 'font-medium text-foreground' : 'text-muted-foreground hover:text-foreground'
@@ -14,7 +14,7 @@ export function Layout() {
   const { user, signOut } = useAuth()
   const { cart } = useCart()
   const itemsInCart = cartCount(cart)
-  useOrderStatusUpdates(user?.roles.includes('Customer') ? user.userId : null)
+  useLiveOrderUpdates(user)
   const navigate = useNavigate()
 
   async function handleSignOut() {

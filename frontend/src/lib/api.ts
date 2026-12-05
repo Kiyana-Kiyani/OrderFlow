@@ -115,3 +115,7 @@ export function apiGet<T>(path: string) {
 export function apiPost<T>(path: string, body?: unknown) {
   return request<T>('POST', path, body)
 }
+
+export function apiPatch<T>(path: string, body?: unknown) {
+  return request<T>('PATCH', path, body)
+}
