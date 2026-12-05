@@ -13,9 +13,10 @@ export function useLiveOrderUpdates(user: CurrentUser | null) {
   const userId = user?.userId ?? null
   const isCustomer = user?.roles.includes('Customer') ?? false
   const isOwner = user?.roles.includes('Owner') ?? false
+  const isCourier = user?.roles.includes('Courier') ?? false
 
   useEffect(() => {
-    if (!userId || (!isCustomer && !isOwner)) {
+    if (!userId || (!isCustomer && !isOwner && !isCourier)) {
       return
     }
 
@@ -43,9 +44,14 @@ export function useLiveOrderUpdates(user: CurrentUser | null) {
       connection.on('ReceiveOrderStatusUpdate', () => refresh(['owner', 'restaurants']))
     }
 
+    if (isCourier) {
+      connection.on('ReceiveAvailableOrder', () => refresh(['courier', 'jobs']))
+    }
+
     connection.onreconnected(() => {
       refresh(['orders'])
       refresh(['owner'])
+      refresh(['courier'])
     })
 
     connection.start().catch(() => {})
@@ -53,5 +59,5 @@ export function useLiveOrderUpdates(user: CurrentUser | null) {
     return () => {
       connection.stop()
     }
-  }, [userId, isCustomer, isOwner, queryClient])
+  }, [userId, isCustomer, isOwner, isCourier, queryClient])
 }
