@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { toggleAvailability, useCourierProfile, type CourierProfile } from '@/api/courier'
+import { AvailableJobs } from '@/components/AvailableJobs'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -29,7 +30,15 @@ export function CourierDashboardPage() {
             </div>
           )
         ) : (
-          <AvailabilityCard profile={profile} />
+          <div className="grid gap-8">
+            <AvailabilityCard profile={profile} />
+            <div>
+              <h2 className="text-lg font-semibold">Available jobs</h2>
+              <div className="mt-4">
+                <AvailableJobs isOnline={profile.isAvailable} />
+              </div>
+            </div>
+          </div>
         )}
       </div>
     </section>
