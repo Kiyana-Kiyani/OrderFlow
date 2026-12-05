@@ -1,6 +1,7 @@
 import { Link, useParams } from 'react-router'
 import { useRestaurant } from '@/api/restaurants'
 import { OpenBadge } from '@/components/OpenBadge'
+import { RestaurantOrders } from '@/components/RestaurantOrders'
 import { Skeleton } from '@/components/ui/skeleton'
 
 export function OwnerRestaurantPage() {
@@ -38,7 +39,10 @@ export function OwnerRestaurantPage() {
       </div>
       <p className="text-muted-foreground">{restaurant.address}</p>
 
-      <p className="mt-8 text-muted-foreground">Incoming orders come next.</p>
+      <h2 className="mt-8 text-lg font-semibold">Orders</h2>
+      <div className="mt-4">
+        <RestaurantOrders restaurantId={restaurantId} />
+      </div>
     </section>
   )
 }
