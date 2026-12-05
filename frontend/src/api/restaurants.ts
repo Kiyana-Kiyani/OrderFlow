@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { apiGet } from '@/lib/api'
+import { apiGet, apiPatch } from '@/lib/api'
 
 export type Restaurant = {
   id: string
@@ -28,4 +28,16 @@ export function useMyRestaurants() {
     queryKey: ['owner', 'restaurants'],
     queryFn: () => apiGet<Restaurant[]>('/api/v1/restaurants/mine'),
   })
+}
+
+export function setRestaurantOpen(id: string, open: boolean) {
+  return apiPatch<void>(`/api/v1/restaurants/${id}/${open ? 'activate' : 'deactivate'}`)
+}
+
+export function changeRestaurantName(id: string, name: string) {
+  return apiPatch<void>(`/api/v1/restaurants/${id}/name`, name)
+}
+
+export function changeRestaurantDescription(id: string, description: string) {
+  return apiPatch<void>(`/api/v1/restaurants/${id}/description`, description)
 }

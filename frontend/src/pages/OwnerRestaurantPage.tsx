@@ -2,6 +2,7 @@ import { Link, useParams, useSearchParams } from 'react-router'
 import { useRestaurant } from '@/api/restaurants'
 import { OpenBadge } from '@/components/OpenBadge'
 import { OwnerMenu } from '@/components/OwnerMenu'
+import { OwnerSettings } from '@/components/OwnerSettings'
 import { RestaurantOrders } from '@/components/RestaurantOrders'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -10,7 +11,8 @@ export function OwnerRestaurantPage() {
   const { restaurantId = '' } = useParams()
   const { data: restaurant, isPending, isError } = useRestaurant(restaurantId)
   const [searchParams, setSearchParams] = useSearchParams()
-  const view = searchParams.get('view') === 'menu' ? 'menu' : 'orders'
+  const requested = searchParams.get('view')
+  const view = requested === 'menu' || requested === 'settings' ? requested : 'orders'
 
   if (isPending) {
     return (
@@ -56,13 +58,17 @@ export function OwnerRestaurantPage() {
         >
           Menu
         </Button>
+        <Button
+          variant={view === 'settings' ? 'secondary' : 'ghost'}
+          onClick={() => setSearchParams({ view: 'settings' })}
+        >
+          Settings
+        </Button>
       </nav>
       <div className="mt-6">
-        {view === 'orders' ? (
-          <RestaurantOrders restaurantId={restaurantId} />
-        ) : (
-          <OwnerMenu restaurantId={restaurantId} />
-        )}
+        {view === 'orders' && <RestaurantOrders restaurantId={restaurantId} />}
+        {view === 'menu' && <OwnerMenu restaurantId={restaurantId} />}
+        {view === 'settings' && <OwnerSettings restaurant={restaurant} />}
       </div>
     </section>
   )
