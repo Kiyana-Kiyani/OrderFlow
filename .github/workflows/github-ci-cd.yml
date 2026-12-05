@@ -19,6 +19,9 @@ jobs:
   test:
     uses: ./.github/workflows/build-test.yml
 
+  frontend:
+    uses: ./.github/workflows/frontend.yml
+
   docker:
     name: Docker image (${{ matrix.name }})
     needs: test
