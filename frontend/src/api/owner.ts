@@ -1,6 +1,6 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import type { OrderStatus, PagedResult, PaymentStatus } from '@/api/orders'
-import { apiGet } from '@/lib/api'
+import { apiGet, apiPost } from '@/lib/api'
 
 export type RestaurantOrder = {
   orderId: string
@@ -30,4 +30,29 @@ export function useRestaurantOrders(
       apiGet<PagedResult<RestaurantOrder>>(`/api/v1/restaurants/${restaurantId}/orders?${params}`),
     placeholderData: keepPreviousData,
   })
+}
+
+export type OwnerAction = 'accept' | 'reject' | 'ready'
+
+export function availableActions(order: Pick<RestaurantOrder, 'status'>): OwnerAction[] {
+  switch (order.status) {
+    case 'Created':
+      return ['accept', 'reject']
+    case 'Preparing':
+      return ['ready']
+    default:
+      return []
+  }
+}
+
+export function runOwnerAction(orderId: string, action: OwnerAction, reason?: string) {
+  const base = `/api/v1/restaurants/orders/${orderId}`
+  switch (action) {
+    case 'accept':
+      return apiPost<void>(`${base}/preparing`)
+    case 'reject':
+      return apiPost<void>(`${base}/reject`, { reason: reason || null })
+    case 'ready':
+      return apiPost<void>(`${base}/ready-for-pickup`)
+  }
 }

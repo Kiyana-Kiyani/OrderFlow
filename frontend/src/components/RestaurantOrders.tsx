@@ -3,6 +3,7 @@ import { cn } from 'cn'
 import type { OrderStatus } from '@/api/orders'
 import { useRestaurantOrders, type RestaurantOrder } from '@/api/owner'
 import { OrderStatusBadge } from '@/components/OrderStatusBadge'
+import { OwnerOrderActions } from '@/components/OwnerOrderActions'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -132,6 +133,7 @@ function OrderRow({ order }: { order: RestaurantOrder }) {
           </p>
         </div>
         <span className="font-medium">{formatPrice(order.totalAmount)}</span>
+        <OwnerOrderActions order={order} />
       </CardContent>
     </Card>
   )
