@@ -22,3 +22,10 @@ export function useRestaurant(id: string) {
     queryFn: () => apiGet<Restaurant>(`/api/v1/restaurants/${id}`),
   })
 }
+
+export function useMyRestaurants() {
+  return useQuery({
+    queryKey: ['owner', 'restaurants'],
+    queryFn: () => apiGet<Restaurant[]>('/api/v1/restaurants/mine'),
+  })
+}

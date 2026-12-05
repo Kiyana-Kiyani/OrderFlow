@@ -9,6 +9,7 @@ import { MyOrdersPage } from '@/pages/MyOrdersPage'
 import { NotFoundPage } from '@/pages/NotFoundPage'
 import { OrderDetailsPage } from '@/pages/OrderDetailsPage'
 import { OwnerDashboardPage } from '@/pages/OwnerDashboardPage'
+import { OwnerRestaurantPage } from '@/pages/OwnerRestaurantPage'
 import { RegisterPage } from '@/pages/RegisterPage'
 import { RestaurantPage } from '@/pages/RestaurantPage'
 import { RestaurantsPage } from '@/pages/RestaurantsPage'
@@ -51,6 +52,14 @@ function App() {
           element={
             <RequireAuth roles={['Owner']}>
               <OwnerDashboardPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="owner/restaurants/:restaurantId"
+          element={
+            <RequireAuth roles={['Owner']}>
+              <OwnerRestaurantPage />
             </RequireAuth>
           }
         />
