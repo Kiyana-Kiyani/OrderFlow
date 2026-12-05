@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ApiError } from '@/lib/api'
+import { useShareLocation, type LocationState } from '@/realtime/useShareLocation'
 
 export function CourierDashboardPage() {
   const { data: profile, isPending, isError, error, refetch } = useCourierProfile()
@@ -52,8 +53,17 @@ export function CourierDashboardPage() {
   )
 }
 
+const locationMessages: Record<LocationState, string> = {
+  off: 'Location is not shared while you are offline.',
+  waiting: 'Getting your location…',
+  sharing: 'Sharing your location, so new jobs near you show up live.',
+  blocked: 'Location is blocked. Allow it in your browser to get live jobs near you.',
+  unsupported: 'This browser cannot share location. The job list still refreshes every 30 seconds.',
+}
+
 function AvailabilityCard({ profile }: { profile: CourierProfile }) {
   const queryClient = useQueryClient()
+  const location = useShareLocation(profile.isAvailable)
   const toggle = useMutation({
     mutationFn: toggleAvailability,
     onSettled: () => queryClient.invalidateQueries({ queryKey: ['courier', 'profile'] }),
@@ -75,6 +85,7 @@ function AvailabilityCard({ profile }: { profile: CourierProfile }) {
           </span>
         </CardTitle>
         <CardDescription>Vehicle: {profile.vehicleType}</CardDescription>
+        <p className="text-sm text-muted-foreground">{locationMessages[location]}</p>
       </CardHeader>
       <CardContent>
         <Button

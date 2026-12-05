@@ -37,6 +37,7 @@ export function useAvailableJobs(enabled: boolean) {
     queryKey: ['courier', 'jobs'],
     queryFn: () => apiGet<AvailableJob[]>('/api/v1/couriers/available-jobs'),
     enabled,
+    refetchInterval: 30_000,
   })
 }
 
@@ -75,4 +76,8 @@ export function nextDeliveryAction(status: OrderStatus): DeliveryAction | null {
 
 export function runDeliveryAction(orderId: string, action: DeliveryAction) {
   return apiPost<void>(`/api/v1/couriers/orders/${orderId}/${action}`)
+}
+
+export function updateLocation(latitude: number, longitude: number) {
+  return apiPost<void>('/api/v1/couriers/update-location', { latitude, longitude })
 }
