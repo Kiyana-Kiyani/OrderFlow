@@ -119,3 +119,7 @@ export function apiPost<T>(path: string, body?: unknown) {
 export function apiPatch<T>(path: string, body?: unknown) {
   return request<T>('PATCH', path, body)
 }
+
+export function apiPut<T>(path: string, body?: unknown) {
+  return request<T>('PUT', path, body)
+}

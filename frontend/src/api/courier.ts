@@ -1,8 +1,10 @@
 import { useQuery } from '@tanstack/react-query'
 import type { OrderStatus } from '@/api/orders'
-import { apiGet, apiPost } from '@/lib/api'
+import { apiGet, apiPost, apiPut } from '@/lib/api'
 
-export type VehicleType = 'Bicycle' | 'Scooter' | 'Motorcycle' | 'Car'
+export const vehicleTypes = ['Bicycle', 'Scooter', 'Motorcycle', 'Car'] as const
+
+export type VehicleType = (typeof vehicleTypes)[number]
 
 export type CourierProfile = {
   courierId: string
@@ -80,4 +82,8 @@ export function runDeliveryAction(orderId: string, action: DeliveryAction) {
 
 export function updateLocation(latitude: number, longitude: number) {
   return apiPost<void>('/api/v1/couriers/update-location', { latitude, longitude })
+}
+
+export function updateCourierProfile(name: string, vehicleType: VehicleType) {
+  return apiPut<void>('/api/v1/couriers/profile', { name, vehicleType })
 }

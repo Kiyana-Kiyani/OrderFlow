@@ -1,6 +1,8 @@
+import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { toggleAvailability, useCourierProfile, type CourierProfile } from '@/api/courier'
 import { AvailableJobs } from '@/components/AvailableJobs'
+import { CourierProfileForm } from '@/components/CourierProfileForm'
 import { MyDeliveries } from '@/components/MyDeliveries'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -64,6 +66,7 @@ const locationMessages: Record<LocationState, string> = {
 function AvailabilityCard({ profile }: { profile: CourierProfile }) {
   const queryClient = useQueryClient()
   const location = useShareLocation(profile.isAvailable)
+  const [isEditing, setIsEditing] = useState(false)
   const toggle = useMutation({
     mutationFn: toggleAvailability,
     onSettled: () => queryClient.invalidateQueries({ queryKey: ['courier', 'profile'] }),
@@ -88,13 +91,22 @@ function AvailabilityCard({ profile }: { profile: CourierProfile }) {
         <p className="text-sm text-muted-foreground">{locationMessages[location]}</p>
       </CardHeader>
       <CardContent>
-        <Button
-          variant={profile.isAvailable ? 'outline' : 'default'}
-          disabled={toggle.isPending}
-          onClick={() => toggle.mutate()}
-        >
-          {profile.isAvailable ? 'Go offline' : 'Go online'}
-        </Button>
+        {isEditing ? (
+          <CourierProfileForm profile={profile} onDone={() => setIsEditing(false)} />
+        ) : (
+          <div className="flex gap-2">
+            <Button
+              variant={profile.isAvailable ? 'outline' : 'default'}
+              disabled={toggle.isPending}
+              onClick={() => toggle.mutate()}
+            >
+              {profile.isAvailable ? 'Go offline' : 'Go online'}
+            </Button>
+            <Button variant="ghost" onClick={() => setIsEditing(true)}>
+              Edit profile
+            </Button>
+          </div>
+        )}
         {toggle.isError && (
           <p role="alert" className="mt-2 text-sm text-destructive">
             {toggle.error instanceof ApiError ? toggle.error.message : 'Something went wrong.'}
