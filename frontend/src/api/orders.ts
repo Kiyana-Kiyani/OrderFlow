@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { apiGet, apiPost } from '@/lib/api'
 
 export type OrderStatus =
@@ -61,5 +61,33 @@ export function useOrder(orderId: string) {
   return useQuery({
     queryKey: ['orders', orderId],
     queryFn: () => apiGet<OrderDetails>(`/api/v1/orders/${orderId}`),
+  })
+}
+
+export type PagedResult<T> = {
+  items: T[]
+  page: number
+  pageSize: number
+  totalCount: number
+  totalPages: number
+}
+
+export type OrderSummary = {
+  orderId: string
+  restaurantId: string
+  restaurantName: string
+  status: OrderStatus
+  totalAmount: number
+  createdAtUtc: string
+}
+
+export function useMyOrders(page: number, pageSize: number) {
+  return useQuery({
+    queryKey: ['orders', 'mine', { page, pageSize }],
+    queryFn: () =>
+      apiGet<PagedResult<OrderSummary>>(
+        `/api/v1/orders/my-orders?page=${page}&pageSize=${pageSize}`,
+      ),
+    placeholderData: keepPreviousData,
   })
 }
