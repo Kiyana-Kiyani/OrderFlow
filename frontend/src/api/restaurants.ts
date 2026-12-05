@@ -15,3 +15,10 @@ export function useRestaurants() {
     queryFn: () => apiGet<Restaurant[]>('/api/v1/restaurants'),
   })
 }
+
+export function useRestaurant(id: string) {
+  return useQuery({
+    queryKey: ['restaurants', id],
+    queryFn: () => apiGet<Restaurant>(`/api/v1/restaurants/${id}`),
+  })
+}
