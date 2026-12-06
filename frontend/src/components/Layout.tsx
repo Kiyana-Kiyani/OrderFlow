@@ -1,5 +1,5 @@
 import { Link, NavLink, Outlet, useNavigate } from 'react-router'
-import { ShoppingCart } from 'lucide-react'
+import { ShoppingCart, UtensilsCrossed } from 'lucide-react'
 import { useAuth } from '@/auth/AuthContext'
 import { useCart } from '@/cart/CartContext'
 import { cartCount } from '@/cart/cartReducer'
@@ -24,9 +24,12 @@ export function Layout() {
 
   return (
     <div className="min-h-screen">
-      <header className="border-b">
+      <header className="border-b bg-card">
         <nav className="mx-auto flex max-w-5xl items-center gap-6 px-6 py-4">
-          <Link to="/" className="text-lg font-bold">
+          <Link to="/" className="flex items-center gap-2 text-lg font-bold">
+            <span className="flex size-8 items-center justify-center rounded-lg bg-brand text-white">
+              <UtensilsCrossed className="size-4" />
+            </span>
             OrderFlow
           </Link>
           <NavLink to="/restaurants" className={navClass}>
@@ -55,7 +58,9 @@ export function Layout() {
                 aria-label={`Cart, ${itemsInCart} items`}
               >
                 <ShoppingCart className="size-4" />
-                {itemsInCart}
+                <span className="rounded-full bg-brand px-1.5 text-xs font-semibold text-white">
+                  {itemsInCart}
+                </span>
               </Link>
             )}
             {user ? (
