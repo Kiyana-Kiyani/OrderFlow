@@ -77,26 +77,33 @@ namespace OrderFlow.Infrastructure.Persistence.Seed
             if (!await dbContext.Couriers.AnyAsync(c => c.Id == courier.Id, cancellationToken))
                 dbContext.Couriers.Add(new Courier(courier.Id, "Demo Courier", VehicleType.Bicycle));
 
-            if (!await dbContext.Restaurants.AnyAsync(r => r.OwnerUserId == owner.Id, cancellationToken))
-            {
-                var pizza = new Restaurant(owner.Id, "Demo Pizza", "Oranienstraße 10, Berlin", 52.5010, 13.4190,
-                    "Stone-oven pizza.");
-                pizza.AddMenuItem("Margherita", 9.50m, "Tomato, mozzarella, basil");
-                pizza.AddMenuItem("Salami", 11.00m, "Tomato, mozzarella, salami");
-                pizza.AddMenuItem("Tiramisu", 5.50m);
-
-                var bowls = new Restaurant(owner.Id, "Demo Bowls", "Kastanienallee 20, Berlin", 52.5380, 13.4100,
-                    "Fresh bowls and salads.");
-                bowls.AddMenuItem("Falafel Bowl", 10.50m, "Falafel, hummus, rice, salad");
-                bowls.AddMenuItem("Chicken Bowl", 12.00m, "Grilled chicken, rice, vegetables");
-                bowls.AddMenuItem("Lemonade", 3.50m);
-
-                dbContext.Restaurants.AddRange(pizza, bowls);
-            }
+            await SeedDemoRestaurantsAsync(dbContext, owner.Id, cancellationToken);
 
             await dbContext.SaveChangesAsync(cancellationToken);
             logger.LogInformation("Demo data is ready. Demo users: {Owner}, {Courier}, {Customer}.",
                 DemoOwnerEmail, DemoCourierEmail, DemoCustomerEmail);
+        }
+
+        private static async Task SeedDemoRestaurantsAsync(ApplicationDbContext dbContext, Guid ownerId,
+            CancellationToken cancellationToken)
+        {
+            var existingNames = await dbContext.Restaurants
+                .Where(r => r.OwnerUserId == ownerId)
+                .Select(r => r.Name)
+                .ToListAsync(cancellationToken);
+
+            foreach (var demo in DemoRestaurants.All)
+            {
+                if (existingNames.Contains(demo.Name))
+                    continue;
+
+                var restaurant = new Restaurant(ownerId, demo.Name, demo.Address, demo.Latitude, demo.Longitude,
+                    demo.Description);
+                foreach (var item in demo.Menu)
+                    restaurant.AddMenuItem(item.Name, item.Price, item.Description);
+
+                dbContext.Restaurants.Add(restaurant);
+            }
         }
 
         private static async Task<AppIdentityUser> EnsureUserAsync(IServiceProvider provider, string email, string password, string role)
