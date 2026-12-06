@@ -98,9 +98,37 @@ public class DatabaseInitializerTests : BaseIntegrationTest
         (await userManager.IsInRoleAsync(customer!, Roles.Customer)).Should().BeTrue();
 
         var restaurants = await dbContext.Restaurants.Include(r => r.MenuItems).ToListAsync(ct);
-        restaurants.Should().HaveCount(2).And.OnlyContain(r => r.OwnerUserId == owner!.Id && r.MenuItems.Count == 3);
+        restaurants.Should().HaveCount(DemoRestaurants.All.Count).And.OnlyContain(r => r.OwnerUserId == owner!.Id);
+        restaurants.Should().OnlyContain(r => r.MenuItems.Count == DemoRestaurants.All.Single(d => d.Name == r.Name).Menu.Count);
         (await dbContext.Couriers.CountAsync(c => c.Id == courier!.Id, ct)).Should().Be(1);
         (await CountUsersAsync(ct)).Should().Be(3);
+    }
+
+    [Fact]
+    public async Task Initialize_WithDemoData_ShouldAddMissingRestaurants_AndKeepExistingOnes()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var seed = new SeedOptions { DemoData = { Enabled = true, Password = StrongPassword } };
+        await InitializeAsync(seed, ct);
+
+        using (var scope = Factory.Services.CreateScope())
+        {
+            var dbContext = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var sushi = await dbContext.Restaurants.SingleAsync(r => r.Name == "Sushi Mitte", ct);
+            dbContext.Restaurants.Remove(sushi);
+            var pizza = await dbContext.Restaurants.Include(r => r.MenuItems).SingleAsync(r => r.Name == "Demo Pizza", ct);
+            pizza.RemoveMenuItem(pizza.MenuItems.First(m => m.Name == "Tiramisu").Id);
+            await dbContext.SaveChangesAsync(ct);
+        }
+
+        await InitializeAsync(seed, ct);
+
+        using var checkScope = Factory.Services.CreateScope();
+        var db = checkScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var names = await db.Restaurants.Select(r => r.Name).ToListAsync(ct);
+        names.Should().BeEquivalentTo(DemoRestaurants.All.Select(d => d.Name), "a missing demo restaurant is added again, once");
+        (await db.MenuItems.AnyAsync(m => m.Name == "Tiramisu", ct))
+            .Should().BeFalse("a dish the owner removed from an existing restaurant must not come back");
     }
 
     [Fact]
