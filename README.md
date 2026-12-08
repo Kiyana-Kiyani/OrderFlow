@@ -1,179 +1,470 @@
-# OrderFlow: Event-Driven Order Management System
+<div align="center">
 
-OrderFlow is a food-delivery style backend built with **.NET 10** to manage the lifecycle of orders, restaurant interactions, and courier logistics. It is a **monolithic API with two event-driven background workers** (Payment and Courier) that communicate over RabbitMQ, giving eventual consistency between order, payment, and delivery steps, and Redis-based courier location tracking.
+# 🛵 OrderFlow
 
-##  Architecture & Project Structure
+**A full-stack food delivery platform: event-driven .NET 10 backend + React frontend, with live order tracking.**
 
-The solution follows **Clean Architecture** and **Domain-Driven Design (DDD)** principles, keeping business logic isolated from infrastructure dependencies.
+Customers order, restaurants cook, couriers deliver, and everyone sees each step **live**.
 
-~~~text
+[![CI/CD](https://github.com/Kiyana-Kiyani/OrderFlow/actions/workflows/github-ci-cd.yml/badge.svg)](https://github.com/Kiyana-Kiyani/OrderFlow/actions/workflows/github-ci-cd.yml)
+![.NET 10](https://img.shields.io/badge/.NET-10-512BD4?logo=dotnet&logoColor=white)
+![React 19](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
+![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)
+![RabbitMQ](https://img.shields.io/badge/RabbitMQ-MassTransit-FF6600?logo=rabbitmq&logoColor=white)
+![SignalR](https://img.shields.io/badge/SignalR-live%20updates-0078D4)
+![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)
+![Azure](https://img.shields.io/badge/Azure-Container%20Apps%20%2B%20Static%20Web%20Apps-0078D4?logo=microsoftazure&logoColor=white)
+
+### 🌐 [Live demo: orderflow.kiyanakiyani.de](https://orderflow.kiyanakiyani.de)
+
+<sub>Runs on a free Azure setup that sleeps when idle: the first load can take up to a minute, then it is fast.</sub>
+
+[What it does](#-what-it-does) ·
+[Architecture](#-architecture) ·
+[Life of an order](#-life-of-an-order) ·
+[Design decisions](#-design-decisions) ·
+[Testing](#-testing) ·
+[CI/CD & deployment](#-cicd--deployment) ·
+[Run it locally](#-run-it-locally)
+
+</div>
+
+---
+
+## 📌 At a glance
+
+| | |
+|---|---|
+| **Type** | Full-stack web app: REST API, 2 background workers, React single-page app |
+| **Backend** | .NET 10 · ASP.NET Core · EF Core · SQL Server · MediatR · FluentValidation |
+| **Messaging** | RabbitMQ via MassTransit, with the **transactional outbox** and idempotent consumers |
+| **Real time** | SignalR hub with role-based groups and a Redis backplane |
+| **Frontend** | React 19 · TypeScript (strict) · Vite · TanStack Query · React Router · Tailwind CSS · shadcn/ui |
+| **Security** | ASP.NET Core Identity · JWT + refresh-token rotation · role and resource-based authorization · rate limiting |
+| **Quality** | ~175 automated tests, including integration tests on **real** SQL Server, Redis and RabbitMQ (Testcontainers) |
+| **Delivery** | GitHub Actions → Docker images on GHCR → Azure Container Apps; frontend on Azure Static Web Apps |
+
+---
+
+## ✨ What it does
+
+Four roles, three of them with their own screens:
+
+```mermaid
+flowchart LR
+    OF(("🛵<br/>OrderFlow"))
+
+    OF --> C(["👤 Customer"]):::customer
+    OF --> O(["👩‍🍳 Owner"]):::owner
+    OF --> K(["🛵 Courier"]):::courier
+    OF --> A(["🛡️ Admin"]):::admin
+
+    C --- C1["Browse restaurants & menus<br/>Cart & checkout<br/>Live order timeline<br/>Cancel an unpaid order"]:::customer
+    O --- O1["Incoming orders, live<br/>Accept · Reject · Ready<br/>Edit menu & prices<br/>Open / close restaurant"]:::owner
+    K --- K1["Go online / offline<br/>Claim nearby jobs<br/>Pick up → Deliver<br/>Share location"]:::courier
+    A --- A1["Create restaurants<br/>Manage user roles"]:::admin
+
+    classDef customer fill:#E0F7FA,stroke:#0097A7,color:#004D57
+    classDef owner fill:#FFF3E0,stroke:#FB8C00,color:#7A3E00
+    classDef courier fill:#E8F5E9,stroke:#43A047,color:#1B5E20
+    classDef admin fill:#F3E5F5,stroke:#8E24AA,color:#4A148C
+```
+
+| Customer | Restaurant owner | Courier |
+|---|---|---|
+| Browse 8 Berlin demo restaurants | See paid orders the moment they arrive | Toggle availability |
+| Cart that survives a refresh | Accept, reject (with a reason), mark ready | See jobs near you, refreshed live |
+| Checkout with server-side validation errors shown per field | Add dishes, change prices, mark sold out | Claim a job (first courier wins, others get a clear message) |
+| Order page with a **7-step timeline** that updates itself | Open or close the restaurant, edit its details | Picked up → Delivered |
+| Paged order history | Live list, no refresh needed | Edit name and vehicle |
+
+---
+
+## 🏗️ Architecture
+
+A **modular monolith API** plus **two event-driven workers**. They talk through RabbitMQ, so payment and courier matching run in the background and the API stays fast. All services write structured logs to **Seq**.
+
+```mermaid
+flowchart LR
+    SPA["🖥️ React SPA<br/>TanStack Query<br/>SignalR client"]
+
+    subgraph Backend["⚙️ OrderFlow backend"]
+        API["OrderFlow.Api<br/>REST + SignalR hub"]
+        PAY["💳 Payment worker<br/>simulated charge"]
+        COU["🛵 Courier worker<br/>finds nearby couriers"]
+    end
+
+    SQL[("SQL Server<br/>data + outbox / inbox")]
+    MQ{{"RabbitMQ<br/>MassTransit"}}
+    REDIS[("Redis<br/>courier GEO index<br/>SignalR backplane")]
+
+    SPA <-- "REST (JWT) · WebSocket" --> API
+    API --> SQL
+    API <-- "events" --> MQ
+    MQ <--> PAY
+    MQ <--> COU
+    COU --> REDIS
+    API --> REDIS
+
+    classDef box fill:#E0F7FA,stroke:#0097A7,color:#004D57
+    classDef store fill:#FFF3E0,stroke:#FB8C00,color:#7A3E00
+    class SPA,API,PAY,COU box
+    class SQL,MQ,REDIS store
+```
+
+### Clean Architecture
+
+Business rules live in the middle and know nothing about databases, queues or HTTP. Arrows point to what a project depends on.
+
+```mermaid
+flowchart LR
+    API["🌐 Api<br/>controllers · middleware · hub"]
+    INF["🔌 Infrastructure<br/>EF Core · Identity · MassTransit · Redis"]
+    APP["🧠 Application<br/>MediatR handlers · validators · interfaces"]
+    DOM["💎 Domain<br/>aggregates · state rules · exceptions"]
+    CON["📨 Contracts<br/>integration events"]
+    W["🤖 Workers<br/>Payment · Courier"]
+
+    API --> APP
+    API --> INF
+    INF --> APP
+    APP --> DOM
+    INF --> CON
+    W --> CON
+
+    style DOM fill:#FFF3E0,stroke:#FB8C00,color:#7A3E00
+    style APP fill:#E0F7FA,stroke:#0097A7,color:#004D57
+```
+
+<details>
+<summary><b>📁 Project structure</b></summary>
+
+```text
 OrderFlow/
 ├── Src/
-│   ├── OrderFlow.Domain/          # Aggregate roots, entities, value objects, and domain exceptions
-│   ├── OrderFlow.Application/     # MediatR command/query handlers, FluentValidation behaviors, interfaces
-│   ├── OrderFlow.Infrastructure/  # EF Core, ApplicationDbContext, Identity, MassTransit consumers, Redis tracking
-│   ├── OrderFlow.Contracts/       # Integration events and the SignalR hub shared across projects
-│   ├── OrderFlow.Api/             # REST API controllers, JWT/Refresh token endpoints, global middleware
-│   ├── OrderFlow.Workers.Payment/ # Background worker that processes order payments (simulated)
-│   └── OrderFlow.Worker.Courier/  # Background worker for courier matching and push notifications (stub)
-└── Tests/
-    ├── OrderFlow.UnitTests/       # Isolated domain and command handler tests (Moq, xUnit)
-    ├── OrderFlow.IntegrationTests/# API tests with WebApplicationFactory and Testcontainers
-    ├── OrderFlow.Workers.Payment.Tests/
-    └── OrderFlow.Worker.Courier.Tests/
-~~~
+│   ├── OrderFlow.Domain/            # Aggregates, entities, enums, domain exceptions
+│   ├── OrderFlow.Application/       # MediatR commands/queries, validators, pipeline behaviors
+│   ├── OrderFlow.Infrastructure/    # EF Core, Identity, MassTransit consumers, Redis, seeding
+│   ├── OrderFlow.Contracts/         # Integration events shared by API and workers
+│   ├── OrderFlow.Api/               # Controllers, auth endpoints, SignalR hub, middleware
+│   ├── OrderFlow.Workers.Payment/   # Simulated payment processing
+│   └── OrderFlow.Worker.Courier/    # Courier matching with Redis GEO search
+├── Tests/
+│   ├── OrderFlow.UnitTests/         # Domain rules and handlers (xUnit, Moq, FluentAssertions)
+│   ├── OrderFlow.IntegrationTests/  # Full API tests on real containers (Testcontainers)
+│   ├── OrderFlow.Workers.Payment.Tests/
+│   └── OrderFlow.Worker.Courier.Tests/
+├── frontend/                        # React + TypeScript SPA (Vite)
+│   └── src/
+│       ├── api/        # typed API calls + TanStack Query hooks
+│       ├── auth/       # AuthProvider, role guard
+│       ├── cart/       # reducer-based cart, saved in localStorage
+│       ├── realtime/   # SignalR hook, location sharing
+│       ├── pages/      # one file per route
+│       └── components/ # feature components + shadcn/ui
+└── .github/workflows/  # CI/CD
+```
 
-### Core Design Patterns Implemented:
-* **CQRS-lite via MediatR:** Commands and queries are separate MediatR requests with their own handlers, sharing one database and EF Core model (no separate read store). Pipeline behaviors handle cross-cutting concerns like `ValidationBehavior` and `PerformanceBehavior` globally.
-* **Rich Domain Models:** Aggregates encapsulate state transitions. For instance, `CustomerOrder` enforces state invariants via domain exceptions rather than allowing primitive property manipulation.
-* **Transactional Outbox Pattern:** Uses the MassTransit EF Core outbox. Integration events are saved in the same database transaction as business data and dispatched to RabbitMQ afterwards, so a message is never lost or sent for a rolled-back change.
-
----
-
-## Infrastructure & Tech Stack
-
-* **Database Engine:** SQL Server managed via Entity Framework Core with explicit model configurations. Optimistic concurrency (`RowVersion`) protects critical updates.
-* **Message Broker:** **MassTransit** over **RabbitMQ** coordinates async communication between the API, payment worker, and courier worker.
-* **Spatial Tracking & Caching:** **Redis** stores courier locations and uses **Redis GEO search** to find nearby couriers for assignment.
-* **Real-Time Streaming:** **SignalR** hubs (with an `OrderHubFilter` and a Redis backplane) broadcast order status updates to clients.
-* **Push Notifications:** The Courier Worker sends notifications through an `IPushNotificationService` abstraction. The current `FirebasePushNotificationService` is a **stub that only logs**; real Firebase Cloud Messaging is not integrated yet.
-* **Logging:** Serilog with Seq for structured logs.
+</details>
 
 ---
 
-##  Core Subsystems & Event Flows
+## 🔄 Life of an order
 
-### 1. Order Lifecycle & Payment
-* The client triggers `PlaceOrderCommand`. An integration event `OrderPlacedIntegrationEvent` is published via the outbox.
-* **`OrderFlow.Workers.Payment`** consumes the event, simulates the charge, and publishes either a `PaymentSucceededIntegrationEvent` or `PaymentFailedIntegrationEvent`.
-* **`OrderFlow.Infrastructure`** consumers pick up the results to update the order state, triggering SignalR broadcasts to update the UI.
+From "Place order" to "Delivered", across 3 users, 3 services and 2 message hops:
 
-### 2. Restaurant Delivery Prep
-* Restaurant owners interact with endpoints like `StartPreparingOrder` and `MarkOrderReadyForPickup`.
-* Transitioning an order to a ready state publishes an `OrderReadyForPickupIntegrationEvent`.
+```mermaid
+sequenceDiagram
+    autonumber
+    actor C as 👤 Customer
+    participant API as OrderFlow.Api
+    participant DB as SQL Server
+    participant MQ as RabbitMQ
+    participant PAY as Payment worker
+    participant COU as Courier worker
+    actor O as 👩‍🍳 Owner
+    actor K as 🛵 Courier
 
-### 3. Courier Logistics & Spatial Tracking
-* **`OrderFlow.Worker.Courier`** consumes ready orders. It looks up nearby couriers using Redis GEO queries (`ICourierTrackerService`) and sends dispatch invites through the push notification abstraction (currently a logging stub).
-* Couriers send their position via the `UpdateLocationCommand`, which updates their location in Redis.
+    C->>API: POST /orders
+    API->>DB: save order + OrderPlaced event (one transaction)
+    API-->>C: 201 Created
+    DB--)MQ: outbox publishes OrderPlaced
+    MQ->>PAY: OrderPlaced
+    PAY--)MQ: PaymentSucceeded
+    MQ->>API: PaymentSucceeded
+    API-->>C: 🔔 status "Created" (paid)
+    API-->>O: 🔔 ReceiveNewOrder
 
-### 4. Live Updates (SignalR hub contract)
+    O->>API: Accept
+    API-->>C: 🔔 "Preparing"
+    O->>API: Ready for pickup
+    API--)MQ: OrderReadyForPickup
+    MQ->>COU: find couriers nearby (Redis GEO)
+    COU-->>K: 🔔 ReceiveAvailableOrder
 
-Connect to **`/hubs/orders?access_token=<JWT>`**. Anonymous connections are rejected (401). The server puts the connection into groups based on the token's roles, so a client only receives its own events. An owner joins the group of **every** restaurant they own (read from the database when they connect).
+    K->>API: Accept job
+    API-->>C: 🔔 "A courier is on the way"
+    K->>API: Picked up
+    API-->>C: 🔔 "OutForDelivery"
+    K->>API: Delivered
+    API-->>C: 🔔 "Delivered"
+    API-->>O: 🔔 order delivered
+```
 
-| Role | Group | Event | Payload |
-|---|---|---|---|
-| Customer | `Customer_{userId}` | `ReceiveStatusUpdate` | `{ orderId, status, message }` |
-| Owner | `Restaurant_{restaurantId}` | `ReceiveNewOrder` | `{ orderId, totalAmount }` (sent after payment succeeds) |
-| Owner | `Restaurant_{restaurantId}` | `ReceiveOrderStatusUpdate` | `{ orderId, status }` (sent on `Delivered`) |
-| Courier | `Courier_{userId}` | `ReceiveAvailableOrder` | `{ orderId, restaurantName, restaurantAddress, deliveryAddress }` |
+### Order state machine
 
-`status` is the `OrderStatus` name as text: `Created`, `Preparing`, `ReadyForPickup`, `OutForDelivery`, `Delivered` or `Cancelled`.
+The `CustomerOrder` aggregate owns these rules. An invalid move throws a domain exception, which the API turns into a `409 Conflict` with a clear message.
 
-The customer gets a `ReceiveStatusUpdate` when:
+```mermaid
+stateDiagram-v2
+    direction LR
+    [*] --> Created: customer places order
+    Created --> Cancelled: payment declined
+    Created --> Cancelled: customer cancels (unpaid only)
+    Created --> Cancelled: restaurant rejects (refund required)
+    Created --> Preparing: restaurant accepts (paid only)
+    Preparing --> ReadyForPickup: kitchen done
+    ReadyForPickup --> ReadyForPickup: courier claims job
+    ReadyForPickup --> OutForDelivery: courier picks up
+    OutForDelivery --> Delivered: courier delivers
+    Delivered --> [*]
+    Cancelled --> [*]
+```
 
-| Moment | `status` |
+---
+
+## 🧭 Design decisions
+
+| Problem | Decision | Why |
+|---|---|---|
+| A message could be lost if the app crashes between "save order" and "publish event" | **Transactional outbox** (MassTransit + EF Core) | Event and data are saved in one transaction, then published, so the DB and the queue can't disagree |
+| RabbitMQ can deliver the same message twice | **Inbox + idempotent consumers** | Processing a duplicate has no effect |
+| Two couriers claim the same job at the same moment | **Optimistic concurrency** (`RowVersion`) | The second save fails and that courier gets a `409` "already claimed" |
+| Business rules spread across controllers | **Rich domain model** (`CustomerOrder` owns its transitions) | One place to read and test every rule |
+| Cross-cutting checks in every handler | **MediatR pipeline behaviors** | Validation and performance logging run once, for all requests |
+| Live updates must never break a request | **Best-effort notifications after commit** | The DB is the source of truth; clients reload the order after reconnecting |
+| Users must only receive their own events | **SignalR groups per role** (`Customer_{id}`, `Restaurant_{id}`, `Courier_{id}`) | Groups are chosen on the server from the token, not by the client |
+| Times shown in the wrong time zone | **One EF convention marks every `DateTime` as UTC** | JSON always ends with `Z`, so browsers convert correctly |
+| UI shows stale data after a change | **TanStack Query cache invalidation** | Every write and every SignalR event refreshes exactly the affected queries |
+
+---
+
+## 🖥️ Frontend
+
+Built to look and behave like a real product, not a demo page.
+
+```mermaid
+flowchart LR
+    subgraph UI["React components"]
+        P["Pages & components"]
+    end
+    subgraph State["State"]
+        Q["TanStack Query<br/>server state + cache"]
+        R["useReducer cart<br/>(localStorage)"]
+        A["AuthContext<br/>current user + roles"]
+    end
+    subgraph IO["Talking to the backend"]
+        F["api.ts<br/>Bearer token · ProblemDetails errors<br/>one refresh on 401, then retry"]
+        S["SignalR hook<br/>events → invalidate queries"]
+    end
+
+    P --> Q
+    P --> R
+    P --> A
+    Q --> F
+    S -. "invalidate" .-> Q
+    F -- "REST" --> B[("OrderFlow.Api")]
+    S -- "WebSocket" --> B
+```
+
+- **Server state with TanStack Query:** loading, error and empty states on every screen. Paging keeps the previous page on screen while the next one loads.
+- **Typed API layer:** every endpoint has a TypeScript type. Server validation errors (`ProblemDetails`) are shown next to the right form field.
+- **Token refresh:** on a `401`, the client refreshes **once** (parallel requests share the same refresh) and retries. If the refresh fails, the user is signed out cleanly.
+- **Role-based routing:** `RequireAuth` guards each area and sends users back to the page they asked for after login.
+- **URL as state:** filters, tabs and page numbers live in the URL, so refresh, back and shared links all work.
+- **Live updates:** one SignalR connection per user. Handlers are chosen by role, and events only invalidate the cache; the REST API stays the source of truth.
+
+---
+
+## 🔐 Security
+
+- **ASP.NET Core Identity** with four roles: `Admin`, `Owner`, `Courier`, `Customer`.
+- **JWT access tokens** (short-lived) + **refresh-token rotation**: each refresh issues a new refresh token and invalidates the old one.
+- **Resource-based authorization:** an owner can only see and change their own restaurant; customers and couriers only see their own orders (others get `404`).
+- **Login protection:** strong password rules, lockout after 5 failed attempts, and per-IP **rate limiting** on login, register and refresh (`429`).
+- **CORS** allows only configured origins. **No tokens in logs** (SignalR's token in the URL is stripped from request logs).
+- **Secrets** come from environment variables or user secrets, never from committed files.
+
+---
+
+## 🧪 Testing
+
+```mermaid
+pie showData
+    title Automated tests by project
+    "Integration tests (real containers)" : 100
+    "Unit tests (domain & handlers)" : 44
+    "Frontend (Vitest + Testing Library)" : 25
+    "Payment worker" : 3
+    "Courier worker" : 3
+```
+
+| Layer | Tools | What it proves |
+|---|---|---|
+| **Unit** | xUnit v3 · Moq · FluentAssertions | Domain rules (state machine, cancel/reject rules) and handler logic |
+| **Integration** | WebApplicationFactory · **Testcontainers** (SQL Server, Redis, RabbitMQ) · Respawn | The real API end to end: auth, authorization, validation, outbox, concurrency |
+| **Workers** | xUnit · MassTransit test harness · Moq | Payment and courier consumers react to the right events |
+| **Frontend** | Vitest · React Testing Library · user-event | Login redirect, role guard, token refresh (incl. one refresh for parallel requests), cart reducer, timeline, action rules |
+
+```bash
+dotnet test OrderFlow.sln          # Docker must be running (Testcontainers)
+cd frontend && npm test
+```
+
+---
+
+## 🚀 CI/CD & deployment
+
+```mermaid
+flowchart LR
+    PR["Pull request<br/>or push"] --> CI
+
+    subgraph CI["GitHub Actions"]
+        direction TB
+        B["Backend<br/>build + 4 test projects"]
+        FE["Frontend<br/>lint · format · test · build"]
+    end
+
+    CI -- "push to master" --> IMG["🐳 Docker images<br/>API · Payment · Courier<br/>→ GHCR"]
+    CI -- "push to master" --> SWA["🌐 Frontend build<br/>→ Azure Static Web Apps"]
+    IMG --> ACA["☁️ Azure Container Apps"]
+
+    style CI fill:#E0F7FA,stroke:#0097A7,color:#004D57
+    style ACA fill:#FFF3E0,stroke:#FB8C00,color:#7A3E00
+    style SWA fill:#FFF3E0,stroke:#FB8C00,color:#7A3E00
+```
+
+**Branching:** `feature/*`, `fix/*`, `ci/*` … → `Develop` → `master`, always through pull requests with green checks.
+
+**Azure (low-cost setup):**
+
+```mermaid
+flowchart TB
+    U(["👤 Users"]) --> SWA["Azure Static Web Apps<br/>React SPA"]
+    SWA -- "HTTPS + WebSocket" --> API
+    subgraph ACA["Azure Container Apps environment"]
+        API["API"]
+        PAY["Payment worker"]
+        COU["Courier worker"]
+        MQ{{"RabbitMQ"}}
+        RD[("Redis")]
+    end
+    API --> SQL[("Azure SQL Database<br/>free offer")]
+    API <--> MQ
+    PAY <--> MQ
+    COU <--> MQ
+    COU --> RD
+    API --> RD
+    GH["GHCR images"] -. "pull" .-> ACA
+```
+
+---
+
+## 💡 Engineering stories
+
+Real problems from building this project, and how they were solved:
+
+- **The flaky CI test.** Integration tests failed randomly in CI only. Two causes: the database cleanup (Respawn) deadlocked with the MassTransit outbox, and a shared connection made one failure break the next test. **Fix:** each test gets its own connection, plus a retry on SQL deadlock error `1205`.
+- **Times in the wrong time zone.** `datetime2` has no time zone, so EF returned "Unspecified" dates and browsers showed local time as if it were UTC. **Fix:** one EF Core convention marks every `DateTime` as UTC when it's read.
+- **Rejecting a paid order.** A restaurant that can't cook a paid order moves it to `Cancelled` and the payment to `RefundRequired` in **one domain method**, and the customer is told live.
+- **Notifications that never break anything.** Live messages are sent only after the database commit, are typed with the enum, and never fail the HTTP request. The client treats them as "something changed, reload".
+
+---
+
+## 🛠️ Run it locally
+
+**You need:** .NET 10 SDK, Docker Desktop, Node.js 22+.
+
+```bash
+# 1. Configure secrets (never committed)
+cp .env.example .env               # then fill in the passwords and JWT key
+
+# 2. Start the backend: API, workers, SQL Server, RabbitMQ, Redis, Seq
+docker compose up -d --build
+
+# 3. Start the frontend
+cd frontend
+npm install
+npm run dev                        # http://localhost:5173
+```
+
+| Service | URL |
 |---|---|
-| Payment succeeded | `Created` |
-| Payment declined | `Cancelled` |
-| Restaurant accepts the order | `Preparing` |
-| Restaurant rejects the order (a refund is required) | `Cancelled` |
-| Order is ready, looking for a courier | `ReadyForPickup` |
-| A courier accepted the job | `ReadyForPickup` |
-| Courier picked up the order | `OutForDelivery` |
-| Order delivered | `Delivered` |
+| Web app | http://localhost:5173 |
+| API + Swagger | http://localhost:5000/swagger |
+| Seq (logs) | http://localhost:5341 |
+| RabbitMQ UI | http://localhost:15672 |
 
-Live messages are **best effort**. They are sent only after the change is saved, and a SignalR failure never fails the request. The source of truth is `GET /api/v1/orders/{id}`, which also returns a `timeline` with the time of each step. A client should reload it after reconnecting.
+With `SeedDemoData=true`, the API creates **8 Berlin demo restaurants** with menus and three demo users, all with the password from `SeedDemoPassword`:
 
----
+| Role | Email |
+|---|---|
+| Customer | `customer.demo@example.com` |
+| Restaurant owner | `owner.demo@example.com` |
+| Courier | `courier.demo@example.com` |
 
-##  Identity & Security Pipeline
+> 💡 **Try the full flow:** open three browser profiles (customer, owner, courier), place an order, then accept, prepare and deliver it. Watch the customer's timeline update by itself.
 
-* **Role-Based Access Control (RBAC):** Built on ASP.NET Core Identity (`AppIdentityUser`), with four roles: `Admin`, `Owner` (restaurant owner), `Courier`, and `Customer`.
-* **JWT Authentication:** Short-lived access tokens plus **refresh token rotation**: each refresh issues a new refresh token and invalidates the old one.
-* **Resource-Level Authorization:** Custom authorization handlers (e.g., `RestaurantOwnerAuthorizationHandler`) ensure owners can only modify their own restaurant's data.
-* **Login protection:** passwords need at least 8 characters (upper, lower, digit). After 5 wrong passwords the account is locked for 15 minutes. Login, register and refresh are rate limited per IP address (`RateLimiting:Auth`, default 10 requests per 60 seconds, then `429`).
-* **CORS:** only the origins in `Cors:AllowedOrigins` may call the API from a browser (Development: `http://localhost:5173`).
-* **No tokens in logs:** SignalR sends the JWT in the URL, so the logger that writes full URLs is turned down; request logging keeps only the path.
+<details>
+<summary><b>⚙️ Configuration reference (.env)</b></summary>
 
----
-
-##  Automated Testing Strategy
-
-* **Unit Testing:** Focuses on business rules, validation, and handler flows using xUnit v3, Moq, and FluentAssertions.
-* **Integration Testing (Testcontainers):** Spins up real Docker containers for **SQL Server**, **Redis**, and **RabbitMQ**, so integration logic is verified against real infrastructure rather than in-memory substitutes.
-* **CI (GitHub Actions):** `.github/workflows/github-ci-cd.yml` calls the reusable `.github/workflows/build-test.yml`, which builds the solution and runs each test project as a separate, sequential step (this avoids conflicts over Serilog's static bootstrap logger). Docker images for the API and both workers are built and pushed to GHCR only on pushes to `master`.
-  ~~~bash
-  # Run all tests locally (Docker Desktop must be running for Testcontainers)
-  dotnet test OrderFlow.sln
-  ~~~
-
----
-
-##  Local Development Setup
-
-### Prerequisites
-* .NET 10 SDK
-* Docker / Docker Desktop
-
-### 1. Environment Configuration (.env)
-Secrets come from environment variables, never from committed files. Copy `.env.example` to `.env` in the root directory and fill it in:
-
-~~~env
-PASSWORD=                      # SQL Server sa password
+```env
+PASSWORD=                        # SQL Server sa password
 JwtIssuer=OrderFlow
 JwtAudience=OrderFlowClients
-JwtSecretKey=                  # at least 32 characters
-JwtExpirationMinutes=15        # optional, default 15
+JwtSecretKey=                    # at least 32 characters
+JwtExpirationMinutes=15          # optional, default 15
 JwtRefreshTokenExpirationDays=7  # optional, default 7
 RabbitMQ_Username=
 RabbitMQ_Password=
 SeedAdminEmail=admin@orderflow.local
-SeedAdminPassword=             # first admin, created at startup (empty = skip)
-SeedDemoData=false             # true = demo users, restaurants and menus
-SeedDemoPassword=              # password for all demo users
-CorsAllowedOrigin=http://localhost:5173  # the frontend's URL
-~~~
+SeedAdminPassword=               # first admin, created at startup (empty = skip)
+SeedDemoData=false               # true = demo users, restaurants and menus
+SeedDemoPassword=                # password for all demo users
+CorsAllowedOrigin=http://localhost:5173
+```
 
-The API checks the JWT settings at startup and stops with a clear message if they are invalid (for example a short secret key).
+The API validates the JWT settings at startup and stops with a clear message if they are invalid. Migrations, roles and seed data are applied by `DatabaseInitializer` on every start, and each step is safe to run again. Seq is optional: with no `Seq:Url`, everything logs to the console.
 
-### 2. Run with Docker Compose
-Two modes:
+Frontend: `VITE_API_PROXY_TARGET` points the dev server at the API (default `http://localhost:5000`); `VITE_API_URL` is used for deployed builds. See `frontend/.env.example`.
 
-~~~bash
-# Development (loads docker-compose.override.yml automatically, Swagger enabled)
-docker compose up -d --build
+</details>
 
-# Production-like (only the base file: Production environment, no Swagger)
-docker compose -f docker-compose.yml up -d --build
-~~~
+<details>
+<summary><b>📡 SignalR hub contract</b></summary>
 
-The API runs on `http://localhost:5000`, Seq on `http://localhost:5341`, and the RabbitMQ UI on `http://localhost:15672`.
+Connect to `/hubs/orders?access_token=<JWT>`. Anonymous connections are rejected. The server picks the groups from the token's roles, so a client only receives its own events.
 
-### 3. Database, Roles & Seed Data
-On every start, the API runs the same initializer (`DatabaseInitializer`) in every environment. Each step is safe to run again:
+| Role | Group | Event | Payload |
+|---|---|---|---|
+| Customer | `Customer_{userId}` | `ReceiveStatusUpdate` | `{ orderId, status, message }` |
+| Owner | `Restaurant_{restaurantId}` | `ReceiveNewOrder` | `{ orderId, totalAmount }` |
+| Owner | `Restaurant_{restaurantId}` | `ReceiveOrderStatusUpdate` | `{ orderId, status }` |
+| Courier | `Courier_{userId}` | `ReceiveAvailableOrder` | `{ orderId, restaurantName, restaurantAddress, deliveryAddress }` |
 
-| Step | Controlled by |
-|---|---|
-| Apply EF Core migrations | `Database:MigrateOnStartup` (true in Development, Testing and Docker Compose) |
-| Create the roles `Admin`, `Owner`, `Courier`, `Customer` | always |
-| Create the first admin | `Seed:Admin:Email` + `Seed:Admin:Password` (skipped if empty) |
-| Demo data: 2 restaurants with menus, plus `owner.demo@example.com`, `courier.demo@example.com`, `customer.demo@example.com` | `Seed:DemoData:Enabled` + `Seed:DemoData:Password` |
+`status` is the `OrderStatus` name as text. Messages are best effort; `GET /api/v1/orders/{id}` (with its 7-step `timeline`) is the source of truth.
 
-Running the API outside Docker in Development: the admin email and demo data are already switched on in `appsettings.Development.json`, so only set the passwords as user secrets:
-~~~bash
-dotnet user-secrets set "Seed:Admin:Password" "<a strong password>" --project Src/OrderFlow.Api
-dotnet user-secrets set "Seed:DemoData:Password" "<a strong password>" --project Src/OrderFlow.Api
-~~~
+</details>
 
-To apply migrations manually:
-~~~bash
-dotnet ef database update --project Src/OrderFlow.Infrastructure --startup-project Src/OrderFlow.Api
-~~~
+---
 
-### 4. Run the System
-You can start individual projects manually or run the solution through your IDE (Visual Studio / Rider) using the provided `docker-compose.dcproj` configuration:
-~~~bash
-dotnet run --project Src/OrderFlow.Api/OrderFlow.Api.csproj
-~~~
+## 🗺️ Roadmap
 
-Seq is optional: if `Seq:Url` is empty, the API and the workers log to the console only.
+- [x] Event-driven backend with outbox, inbox and idempotent consumers
+- [x] Customer, owner and courier web apps with live updates
+- [x] CI for backend and frontend, Docker images on GHCR
+- [x] Azure deployment (Container Apps + Static Web Apps)
+- [ ] Refund worker for `RefundRequired` orders
+- [ ] Map view of the courier's live position
+- [ ] Infrastructure as code (Bicep) + GitHub OIDC login to Azure
+- [ ] Real push notifications (Firebase) instead of the logging stub
