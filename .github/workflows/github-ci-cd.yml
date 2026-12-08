@@ -10,7 +10,7 @@ on:
 
 concurrency:
   group: github-cicd-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
 
 permissions:
   contents: read
@@ -111,6 +111,30 @@ jobs:
             echo "Updating ${app} to ${image}"
             az containerapp update --name "$app" --resource-group "$RESOURCE_GROUP" --image "$image" --output none
           done
+
+      - name: Wait for the new revisions to be ready
+        run: |
+          for app in api worker-payment worker-courier; do
+            for attempt in $(seq 1 30); do
+              read -r latest ready <<< "$(az containerapp show --name "$app" --resource-group "$RESOURCE_GROUP" \
+                --query "[properties.latestRevisionName, properties.latestReadyRevisionName]" --output tsv | tr '\n' ' ')"
+              if [ "$latest" = "$ready" ]; then
+                echo "${app}: revision ${latest} is ready"
+                continue 2
+              fi
+              echo "${app}: waiting for ${latest} (ready: ${ready})"
+              sleep 10
+            done
+            echo "::error::${app}: revision ${latest} did not become ready. Check its Log stream in the Azure portal."
+            exit 1
+          done
+
+      - name: Smoke test the API
+        env:
+          API_URL: ${{ vars.API_URL }}
+        run: |
+          curl --fail --silent --show-error --retry 20 --retry-delay 15 --retry-all-errors --max-time 30 \
+            "${API_URL}/health/live"
 
   deploy-frontend:
     name: Deploy frontend (Azure Static Web Apps)
