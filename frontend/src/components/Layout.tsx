@@ -3,6 +3,7 @@ import { ShoppingCart, UtensilsCrossed } from 'lucide-react'
 import { useAuth } from '@/auth/AuthContext'
 import { useCart } from '@/cart/CartContext'
 import { cartCount } from '@/cart/cartReducer'
+import { SlowServerNotice } from '@/components/SlowServerNotice'
 import { Button } from '@/components/ui/button'
 import { useLiveOrderUpdates } from '@/realtime/useLiveOrderUpdates'
 
@@ -78,6 +79,7 @@ export function Layout() {
           </div>
         </nav>
       </header>
+      <SlowServerNotice />
       <main className="mx-auto max-w-5xl px-6">
         <Outlet />
       </main>
