@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { MapPin, Plus } from 'lucide-react'
 import { Link, useParams } from 'react-router'
 import { useMenuItems, type MenuItem } from '@/api/menu'
@@ -5,6 +6,7 @@ import { useRestaurant, type Restaurant } from '@/api/restaurants'
 import { useCart } from '@/cart/CartContext'
 import { cartCount, cartTotal } from '@/cart/cartReducer'
 import { CartPanel } from '@/components/CartPanel'
+import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { OpenBadge } from '@/components/OpenBadge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -116,21 +118,22 @@ export function RestaurantPage() {
 function MenuItemRow({ item, restaurant }: { item: MenuItem; restaurant: Restaurant }) {
   const { cart, dispatch } = useCart()
   const canAdd = item.isAvailable && restaurant.isActive
+  const [switchOpen, setSwitchOpen] = useState(false)
 
-  function handleAdd() {
-    if (cart.restaurant && cart.restaurant.id !== restaurant.id) {
-      const startNew = window.confirm(
-        `Your cart has items from ${cart.restaurant.name}. Start a new cart from ${restaurant.name}?`,
-      )
-      if (!startNew) {
-        return
-      }
-    }
+  function addToCart() {
     dispatch({
       type: 'add',
       restaurant: { id: restaurant.id, name: restaurant.name },
       item: { menuItemId: item.id, name: item.name, price: item.price },
     })
+  }
+
+  function handleAdd() {
+    if (cart.restaurant && cart.restaurant.id !== restaurant.id) {
+      setSwitchOpen(true)
+      return
+    }
+    addToCart()
   }
 
   return (
@@ -164,6 +167,14 @@ function MenuItemRow({ item, restaurant }: { item: MenuItem; restaurant: Restaur
           Sold out
         </span>
       )}
+      <ConfirmDialog
+        open={switchOpen}
+        onOpenChange={setSwitchOpen}
+        title="Start a new cart?"
+        description={`Your cart has dishes from ${cart.restaurant?.name ?? 'another restaurant'}. Starting a new cart from ${restaurant.name} removes them.`}
+        confirmLabel="Start new cart"
+        onConfirm={addToCart}
+      />
     </li>
   )
 }
