@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { ApiError, apiGet, setSessionExpiredHandler } from '@/lib/api'
+import { ApiError, apiGet, apiPost, setSessionExpiredHandler } from '@/lib/api'
 import { getTokens, saveTokens } from '@/lib/tokens'
 
 function json(status: number, body: unknown) {
@@ -65,5 +65,23 @@ describe('apiGet token refresh', () => {
 
     expect(getTokens()).toBeNull()
     expect(onExpired).toHaveBeenCalledOnce()
+  })
+})
+
+describe('request time limit', () => {
+  it('gives GET requests a time limit', async () => {
+    fetchMock.mockResolvedValue(json(200, []))
+
+    await apiGet('/api/v1/restaurants')
+
+    expect(fetchMock.mock.calls[0][1]?.signal).toBeInstanceOf(AbortSignal)
+  })
+
+  it('never puts a time limit on writes, so an order is not sent twice', async () => {
+    fetchMock.mockResolvedValue(json(201, { id: 'o1' }))
+
+    await apiPost('/api/v1/orders', {})
+
+    expect(fetchMock.mock.calls[0][1]?.signal).toBeUndefined()
   })
 })
