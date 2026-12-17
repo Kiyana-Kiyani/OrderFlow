@@ -1,0 +1,87 @@
+name: Infrastructure
+
+on:
+  workflow_call:
+    inputs:
+      plan:
+        type: boolean
+        default: false
+      terraform-version:
+        type: string
+        default: '1.17.3'
+
+jobs:
+  bicep:
+    name: Bicep build and lint
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build
+        run: az bicep build --file infra/bicep/main.bicep --stdout > /dev/null
+
+      - name: Lint
+        run: az bicep lint --file infra/bicep/main.bicep
+
+  terraform:
+    name: Terraform check and plan
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: infra/terraform
+
+    env:
+      ARM_USE_OIDC: 'true'
+      ARM_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+      ARM_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+      ARM_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ${{ inputs.terraform-version }}
+          terraform_wrapper: false
+
+      - name: Check formatting
+        run: terraform fmt -check -recursive
+
+      - name: Validate
+        run: |
+          terraform init -backend=false -input=false
+          terraform validate
+
+      - name: Init with remote state
+        if: inputs.plan
+        run: terraform init -input=false -reconfigure
+
+      - name: Plan
+        if: inputs.plan
+        run: terraform plan -input=false -lock-timeout=5m -out=tfplan
+
+      - name: Block deletes and replacements
+        if: inputs.plan
+        run: |
+          terraform show -json tfplan > plan.json
+          summary="$(terraform show -no-color tfplan | grep -E '^(Plan:|No changes)' || true)"
+          changes="$(jq -r '.resource_changes[] | select(.change.actions != ["no-op"] and .change.actions != ["read"]) | "\(.change.actions | join("/")) \(.address)"' plan.json)"
+          {
+            echo "### Terraform plan"
+            echo "${summary}"
+            if [ -n "$changes" ]; then
+              echo '```'
+              echo "$changes"
+              echo '```'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          deletes="$(jq -r '.resource_changes[] | select(.change.actions | index("delete")) | .address' plan.json)"
+          if [ -n "$deletes" ]; then
+            echo "::error::This plan deletes or replaces resources: ${deletes//$'\n'/, }. Fix the code, or make the change on purpose outside CI."
+            exit 1
+          fi

@@ -41,8 +41,9 @@ Customers order, restaurants cook, couriers deliver, and everyone sees each step
 | **Real time** | SignalR hub with role-based groups and a Redis backplane |
 | **Frontend** | React 19 · TypeScript (strict) · Vite · TanStack Query · React Router · Tailwind CSS · shadcn/ui |
 | **Security** | ASP.NET Core Identity · JWT + refresh-token rotation · role and resource-based authorization · rate limiting |
-| **Quality** | ~175 automated tests, including integration tests on **real** SQL Server, Redis and RabbitMQ (Testcontainers) |
-| **Delivery** | GitHub Actions → Docker images on GHCR → Azure Container Apps; frontend on Azure Static Web Apps |
+| **Quality** | 175+ automated tests, including integration tests on **real** SQL Server, Redis and RabbitMQ (Testcontainers) |
+| **Delivery** | GitHub Actions → Docker images on GHCR → **automatic deploy** to Azure Container Apps (OIDC, health-checked); frontend on Azure Static Web Apps |
+| **Infrastructure** | **Terraform** (Container Apps, Azure SQL, Static Web Apps) on a **Bicep** bootstrap (state storage, deploy roles); `plan` on every PR |
 
 ---
 
@@ -82,7 +83,7 @@ flowchart LR
 
 ## 🏗️ Architecture
 
-A **modular monolith API** plus **two event-driven workers**. They talk through RabbitMQ, so payment and courier matching run in the background and the API stays fast. All services write structured logs to **Seq**.
+A **modular monolith API** plus **two event-driven workers**. They talk through RabbitMQ, so payment and courier matching run in the background and the API stays fast. Locally, all services write structured logs to **Seq**. The API exposes `/health/live` and `/health/ready` (checks SQL Server).
 
 ```mermaid
 flowchart LR
@@ -162,6 +163,9 @@ OrderFlow/
 │       ├── realtime/   # SignalR hook, location sharing
 │       ├── pages/      # one file per route
 │       └── components/ # feature components + shadcn/ui
+├── infra/
+│   ├── bicep/          # bootstrap: Terraform state storage + GitHub deploy roles
+│   └── terraform/      # Container Apps, Azure SQL, Static Web Apps
 └── .github/workflows/  # CI/CD
 ```
 
@@ -283,6 +287,7 @@ flowchart LR
 - **Role-based routing:** `RequireAuth` guards each area and sends users back to the page they asked for after login.
 - **URL as state:** filters, tabs and page numbers live in the URL, so refresh, back and shared links all work.
 - **Live updates:** one SignalR connection per user. Handlers are chosen by role, and events only invalidate the cache; the REST API stays the source of truth.
+- **Honest loading:** if any request takes more than 5 seconds (a cold start on the free tier), a "waking up the server" notice appears, and it disappears when the data arrives.
 
 ---
 
@@ -304,7 +309,7 @@ pie showData
     title Automated tests by project
     "Integration tests (real containers)" : 100
     "Unit tests (domain & handlers)" : 44
-    "Frontend (Vitest + Testing Library)" : 25
+    "Frontend (Vitest + Testing Library)" : 27
     "Payment worker" : 3
     "Courier worker" : 3
 ```
@@ -325,24 +330,37 @@ cd frontend && npm test
 
 ## 🚀 CI/CD & deployment
 
+Every merge to `master` goes to production with no manual step:
+
 ```mermaid
 flowchart LR
-    PR["Pull request<br/>or push"] --> CI
+    M(["Merge to master"]) --> B & FE & IAC
 
-    subgraph CI["GitHub Actions"]
-        direction TB
+    subgraph CHECK["✅ Checks (every PR and push)"]
         B["Backend<br/>build + 4 test projects"]
         FE["Frontend<br/>lint · format · test · build"]
+        IAC["Infrastructure<br/>Bicep lint · Terraform plan"]
     end
 
-    CI -- "push to master" --> IMG["🐳 Docker images<br/>API · Payment · Courier<br/>→ GHCR"]
-    CI -- "push to master" --> SWA["🌐 Frontend build<br/>→ Azure Static Web Apps"]
-    IMG --> ACA["☁️ Azure Container Apps"]
+    subgraph DEPLOY["🚀 Deploy (master only)"]
+        IMG["🐳 3 Docker images<br/>tag sha-abc1234 → GHCR"]
+        ACA["☁️ Container Apps<br/>az login (OIDC) · new revision per app"]
+        WAIT["⏳ Wait until every<br/>revision is ready"]
+        SMOKE["🩺 Smoke test<br/>GET /health/live"]
+        SWA["🌐 Static Web Apps<br/>frontend build"]
+    end
 
-    style CI fill:#E0F7FA,stroke:#0097A7,color:#004D57
-    style ACA fill:#FFF3E0,stroke:#FB8C00,color:#7A3E00
-    style SWA fill:#FFF3E0,stroke:#FB8C00,color:#7A3E00
+    B --> IMG --> ACA --> WAIT --> SMOKE
+    FE --> SWA
+
+    style CHECK fill:#E0F7FA,stroke:#0097A7,color:#004D57
+    style DEPLOY fill:#FFF3E0,stroke:#FB8C00,color:#7A3E00
 ```
+
+- **No cloud passwords in GitHub:** the deploy job logs in to Azure with **OIDC** (a short-lived token GitHub gets per run), so no Azure secret is stored in the repo.
+- **Deploy the exact commit:** images are tagged with the commit SHA, not only `latest`. Every deploy is a new Container Apps revision, so a rollback means switching back to the previous revision.
+- **Fail loudly:** the job waits until each new revision is ready, then calls the API's health endpoint. A broken release turns the pipeline red instead of failing silently.
+- **Safe pipeline:** runs on `master` are never cancelled halfway, and the whole deploy can be switched off with one repository variable (`AZURE_DEPLOY_ENABLED`).
 
 **Branching:** `feature/*`, `fix/*`, `ci/*` … → `Develop` → `master`, always through pull requests with green checks.
 
@@ -368,6 +386,39 @@ flowchart TB
     GH["GHCR images"] -. "pull" .-> ACA
 ```
 
+To stay at (almost) zero cost, the API scales to zero and the free Azure SQL database pauses when idle. The first request after a quiet period can take up to a minute, so the frontend shows a "waking up the server" notice instead of looking broken.
+
+### 🧱 Infrastructure as code
+
+Every Azure resource is described in code. Each tool owns its own resources, so they never fight:
+
+```mermaid
+flowchart TB
+    subgraph BICEP["🔧 Bicep · bootstrap (runs once)"]
+        ST[("Storage account<br/>Terraform state")]
+        RB["Roles for the<br/>GitHub deploy login"]
+    end
+
+    subgraph TF["🏗️ Terraform · the app"]
+        ENV["Container Apps environment<br/>API · 2 workers · RabbitMQ · Redis"]
+        SQLDB[("Azure SQL<br/>server · database · firewall")]
+        WEB["Static Web App"]
+    end
+
+    ST -- "remembers what exists" --> TF
+    PR(["Pull request"]) -- "OIDC login" --> PLAN["terraform plan"]
+    PLAN -- "reads" --> TF
+
+    style BICEP fill:#E0F7FA,stroke:#0097A7,color:#004D57
+    style TF fill:#FFF3E0,stroke:#FB8C00,color:#7A3E00
+```
+
+- **Why two tools:** Terraform can't create the storage it keeps its own state in. Bicep needs no state file, so it bootstraps that storage once; Terraform manages everything else.
+- **Adopted, not rebuilt:** the live resources were brought in with `import` blocks until `plan` showed **0 to add, 0 to change, 0 to destroy**. Nothing was recreated.
+- **Plan on every PR:** CI logs in with OIDC (pull requests from forks get no token), runs `terraform plan` and **fails the check if anything would be deleted or replaced**.
+- **No secrets in code:** secret values and container images are owned outside Terraform (`ignore_changes`): secrets live in Azure, images are set by the deploy job.
+- **State is locked down:** no public access, no storage keys (login only), and versioning keeps every old state.
+
 ---
 
 ## 💡 Engineering stories
@@ -377,6 +428,9 @@ Real problems from building this project, and how they were solved:
 - **The flaky CI test.** Integration tests failed randomly in CI only. Two causes: the database cleanup (Respawn) deadlocked with the MassTransit outbox, and a shared connection made one failure break the next test. **Fix:** each test gets its own connection, plus a retry on SQL deadlock error `1205`.
 - **Times in the wrong time zone.** `datetime2` has no time zone, so EF returned "Unspecified" dates and browsers showed local time as if it were UTC. **Fix:** one EF Core convention marks every `DateTime` as UTC when it's read.
 - **Rejecting a paid order.** A restaurant that can't cook a paid order moves it to `Cancelled` and the payment to `RefundRequired` in **one domain method**, and the customer is told live.
+- **A demo that looked broken.** On the free Azure tier the API sleeps, and the first request took ~47 seconds while the page showed only grey placeholders. **Fix:** a global "waking up" notice that watches every running request (TanStack Query's `useIsFetching`), tested with fake timers.
+- **Images that never updated.** CI pushed new images, but Azure kept running the old ones until a new revision was created. **Fix:** a deploy job that points each container app at the commit's SHA tag, waits for the revisions to be ready and smoke tests `/health/live`.
+- **Adopting live infrastructure.** The Azure setup was first built by hand. Importing it into Terraform showed that the resource group sits in a different region than its resources (code with the wrong region would have recreated everything) and that the RabbitMQ password was a plain setting. **Fix:** match the code to reality until `plan` showed zero changes, and move the password into a Container Apps secret.
 - **Notifications that never break anything.** Live messages are sent only after the database commit, are typed with the enum, and never fail the HTTP request. The client treats them as "something changed, reload".
 
 ---
@@ -432,6 +486,7 @@ SeedAdminPassword=               # first admin, created at startup (empty = skip
 SeedDemoData=false               # true = demo users, restaurants and menus
 SeedDemoPassword=                # password for all demo users
 CorsAllowedOrigin=http://localhost:5173
+Redis_ConnectionString=localhost:6379
 ```
 
 The API validates the JWT settings at startup and stops with a clear message if they are invalid. Migrations, roles and seed data are applied by `DatabaseInitializer` on every start, and each step is safe to run again. Seq is optional: with no `Seq:Url`, everything logs to the console.
@@ -464,7 +519,8 @@ Connect to `/hubs/orders?access_token=<JWT>`. Anonymous connections are rejected
 - [x] Customer, owner and courier web apps with live updates
 - [x] CI for backend and frontend, Docker images on GHCR
 - [x] Azure deployment (Container Apps + Static Web Apps)
+- [x] Automatic deploy on every merge to `master`, with OIDC login and a smoke test
+- [x] Infrastructure as code: Bicep bootstrap + Terraform for all Azure resources, `plan` on every PR
 - [ ] Refund worker for `RefundRequired` orders
 - [ ] Map view of the courier's live position
-- [ ] Infrastructure as code (Bicep) + GitHub OIDC login to Azure
 - [ ] Real push notifications (Firebase) instead of the logging stub

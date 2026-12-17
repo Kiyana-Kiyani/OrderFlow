@@ -190,6 +190,11 @@ resource "azurerm_container_app" "rabbitmq" {
   max_inactive_revisions       = 100
   workload_profile_name        = "Consumption"
 
+  secret {
+    name  = "rabbitmq-password"
+    value = local.set_outside_terraform
+  }
+
   ingress {
     external_enabled = false
     target_port      = 5672
@@ -216,11 +221,16 @@ resource "azurerm_container_app" "rabbitmq" {
         name  = "RABBITMQ_DEFAULT_USER"
         value = "rabbitmqadmin"
       }
+
+      env {
+        name        = "RABBITMQ_DEFAULT_PASS"
+        secret_name = "rabbitmq-password"
+      }
     }
   }
 
   lifecycle {
-    ignore_changes = [template[0].container[0].env]
+    ignore_changes = [secret]
   }
 }
 
