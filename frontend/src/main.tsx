@@ -5,11 +5,12 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { AuthProvider } from '@/auth/AuthProvider'
 import { CartProvider } from '@/cart/CartProvider'
 import './index.css'
+import { shouldRetryQuery } from '@/lib/retry'
 import App from './App.tsx'
 
 const queryClient = new QueryClient({
   defaultOptions: {
-    queries: { retry: 1 },
+    queries: { retry: shouldRetryQuery },
   },
 })
 
