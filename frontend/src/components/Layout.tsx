@@ -26,32 +26,34 @@ export function Layout() {
   return (
     <div className="min-h-screen">
       <header className="border-b bg-card">
-        <nav className="mx-auto flex max-w-5xl items-center gap-6 px-6 py-4">
+        <nav className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3 sm:flex-nowrap sm:px-6 sm:py-4">
           <Link to="/" className="flex items-center gap-2 text-lg font-bold">
             <span className="flex size-8 items-center justify-center rounded-lg bg-brand text-white">
               <UtensilsCrossed className="size-4" />
             </span>
             OrderFlow
           </Link>
-          <NavLink to="/restaurants" className={navClass}>
-            Restaurants
-          </NavLink>
-          {user?.roles.includes('Customer') && (
-            <NavLink to="/orders" className={navClass}>
-              My orders
+          <div className="order-last flex w-full gap-5 overflow-x-auto text-sm whitespace-nowrap sm:order-none sm:w-auto sm:gap-6 sm:text-base">
+            <NavLink to="/restaurants" className={navClass}>
+              Restaurants
             </NavLink>
-          )}
-          {user?.roles.includes('Owner') && (
-            <NavLink to="/owner" className={navClass}>
-              My restaurants
-            </NavLink>
-          )}
-          {user?.roles.includes('Courier') && (
-            <NavLink to="/courier" className={navClass}>
-              Deliveries
-            </NavLink>
-          )}
-          <div className="ml-auto flex items-center gap-4">
+            {user?.roles.includes('Customer') && (
+              <NavLink to="/orders" className={navClass}>
+                My orders
+              </NavLink>
+            )}
+            {user?.roles.includes('Owner') && (
+              <NavLink to="/owner" className={navClass}>
+                My restaurants
+              </NavLink>
+            )}
+            {user?.roles.includes('Courier') && (
+              <NavLink to="/courier" className={navClass}>
+                Deliveries
+              </NavLink>
+            )}
+          </div>
+          <div className="ml-auto flex items-center gap-3 sm:gap-4">
             {cart.restaurant && (
               <Link
                 to={`/restaurants/${cart.restaurant.id}`}
@@ -66,7 +68,15 @@ export function Layout() {
             )}
             {user ? (
               <>
-                <span className="text-muted-foreground text-sm">{user.email}</span>
+                <span
+                  role="img"
+                  aria-label={`Signed in as ${user.email ?? 'user'}`}
+                  title={user.email ?? undefined}
+                  className="flex size-8 items-center justify-center rounded-full bg-secondary text-sm font-semibold text-secondary-foreground uppercase"
+                >
+                  {user.email?.[0] ?? '?'}
+                </span>
+                <span className="hidden text-sm text-muted-foreground md:inline">{user.email}</span>
                 <Button variant="outline" size="sm" onClick={handleSignOut}>
                   Sign out
                 </Button>
@@ -80,7 +90,7 @@ export function Layout() {
         </nav>
       </header>
       <SlowServerNotice />
-      <main className="mx-auto max-w-5xl px-6">
+      <main className="mx-auto max-w-5xl px-4 sm:px-6">
         <Outlet />
       </main>
     </div>

@@ -52,7 +52,7 @@ export function HomePage() {
           <li key={step.title}>
             <Card className="h-full">
               <CardContent className="flex flex-col items-center gap-3">
-                <span className="flex size-12 items-center justify-center rounded-full bg-highlight/30 text-primary">
+                <span className="flex size-12 items-center justify-center rounded-full bg-brand/10 text-primary">
                   <step.icon className="size-6" />
                 </span>
                 <h2 className="font-semibold">{step.title}</h2>
