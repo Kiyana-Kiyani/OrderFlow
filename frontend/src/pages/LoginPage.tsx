@@ -1,8 +1,8 @@
 import { useState, type FormEvent } from 'react'
+import { Bike, ChefHat, Radio, UtensilsCrossed } from 'lucide-react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router'
 import { useAuth } from '@/auth/AuthContext'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { ApiError } from '@/lib/api'
@@ -37,13 +37,39 @@ export function LoginPage() {
   }
 
   return (
-    <section className="flex justify-center py-12">
-      <Card className="w-full max-w-sm">
-        <CardHeader>
-          <CardTitle>Sign in</CardTitle>
-          <CardDescription>Use your OrderFlow account.</CardDescription>
-        </CardHeader>
-        <CardContent>
+    <section className="py-10 md:py-16">
+      <div className="mx-auto grid max-w-4xl overflow-hidden rounded-2xl border bg-card shadow-sm md:grid-cols-2">
+        <div className="relative hidden flex-col justify-between gap-10 overflow-hidden bg-gradient-to-br from-primary to-orange-800 p-10 text-white md:flex">
+          <span className="absolute -top-16 -right-16 size-56 rounded-full bg-white/10" />
+          <span className="absolute -bottom-20 -left-10 size-64 rounded-full bg-white/10" />
+          <span className="relative flex size-12 items-center justify-center rounded-xl bg-white/20">
+            <UtensilsCrossed className="size-6" />
+          </span>
+          <div className="relative">
+            <p className="font-display text-3xl font-semibold tracking-tight">
+              Good food, followed live.
+            </p>
+            <ul className="mt-6 grid gap-3 text-sm text-white/90">
+              <li className="flex items-center gap-3">
+                <ChefHat className="size-4" />
+                Restaurants accept and cook your order
+              </li>
+              <li className="flex items-center gap-3">
+                <Bike className="size-4" />A nearby courier picks it up
+              </li>
+              <li className="flex items-center gap-3">
+                <Radio className="size-4" />
+                Every step shows up live, no refresh
+              </li>
+            </ul>
+          </div>
+        </div>
+
+        <div className="p-8 sm:p-10">
+          <h1 className="text-3xl font-semibold">Welcome back</h1>
+          <p className="mt-1 mb-8 text-sm text-muted-foreground">
+            Sign in to your OrderFlow account.
+          </p>
           <form onSubmit={handleSubmit} className="flex flex-col gap-4">
             <div className="flex flex-col gap-2">
               <Label htmlFor="email">Email</Label>
@@ -85,8 +111,8 @@ export function LoginPage() {
               </Link>
             </p>
           </form>
-        </CardContent>
-      </Card>
+        </div>
+      </div>
     </section>
   )
 }

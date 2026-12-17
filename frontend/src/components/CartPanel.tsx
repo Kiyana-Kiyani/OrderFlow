@@ -1,4 +1,4 @@
-import { Minus, Plus } from 'lucide-react'
+import { Minus, Plus, ShoppingBasket } from 'lucide-react'
 import { Link } from 'react-router'
 import { useCart } from '@/cart/CartContext'
 import { cartTotal } from '@/cart/cartReducer'
@@ -19,7 +19,19 @@ export function CartPanel() {
       </CardHeader>
       <CardContent>
         {cart.lines.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Your cart is empty.</p>
+          <div className="flex flex-col items-center gap-3 py-6 text-center">
+            <span className="relative flex size-16 items-center justify-center rounded-full bg-brand/10 text-primary">
+              <ShoppingBasket className="size-8" strokeWidth={1.5} />
+              <span className="absolute -top-1 -right-1 size-3 rounded-full bg-highlight" />
+              <span className="absolute bottom-0 -left-2 size-2 rounded-full bg-brand/60" />
+            </span>
+            <div>
+              <p className="font-medium">Your cart is empty</p>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Add a dish from the menu to start.
+              </p>
+            </div>
+          </div>
         ) : (
           <>
             <ul className="grid gap-3">
