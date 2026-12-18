@@ -1,6 +1,8 @@
+import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { canCancel, cancelOrder, useOrder } from '@/api/orders'
+import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { OrderStatusBadge } from '@/components/OrderStatusBadge'
 import { OrderTimeline } from '@/components/OrderTimeline'
 import { Button } from '@/components/ui/button'
@@ -13,17 +15,12 @@ export function OrderDetailsPage() {
   const { orderId = '' } = useParams()
   const { data: order, isPending, isError, error } = useOrder(orderId)
   const queryClient = useQueryClient()
+  const [confirmOpen, setConfirmOpen] = useState(false)
 
   const cancel = useMutation({
     mutationFn: () => cancelOrder(orderId),
     onSettled: () => queryClient.invalidateQueries({ queryKey: ['orders'] }),
   })
-
-  function handleCancel() {
-    if (window.confirm('Cancel this order?')) {
-      cancel.mutate()
-    }
-  }
 
   if (isPending) {
     return (
@@ -66,11 +63,20 @@ export function OrderDetailsPage() {
           variant="outline"
           className="mt-4"
           disabled={cancel.isPending}
-          onClick={handleCancel}
+          onClick={() => setConfirmOpen(true)}
         >
           {cancel.isPending ? 'Cancelling…' : 'Cancel order'}
         </Button>
       )}
+      <ConfirmDialog
+        open={confirmOpen}
+        onOpenChange={setConfirmOpen}
+        title="Cancel this order?"
+        description="The restaurant will not cook it, and you cannot undo this."
+        confirmLabel="Cancel order"
+        destructive
+        onConfirm={() => cancel.mutate()}
+      />
       {cancel.isError && (
         <p role="alert" className="mt-2 text-sm text-destructive">
           {cancel.error instanceof ApiError
