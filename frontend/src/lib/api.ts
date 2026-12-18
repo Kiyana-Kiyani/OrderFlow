@@ -2,6 +2,8 @@ import { clearTokens, getTokens, saveTokens } from '@/lib/tokens'
 
 const baseUrl = import.meta.env.VITE_API_URL ?? ''
 
+export const readTimeoutMs = 20_000
+
 type ProblemDetails = {
   title?: string
   detail?: string
@@ -46,6 +48,7 @@ function send(method: string, path: string, body?: unknown) {
     method,
     headers,
     body: body === undefined ? undefined : JSON.stringify(body),
+    signal: method === 'GET' ? AbortSignal.timeout(readTimeoutMs) : undefined,
   })
 }
 

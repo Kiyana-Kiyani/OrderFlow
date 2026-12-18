@@ -43,4 +43,23 @@ describe('OrderTimeline', () => {
     expect(screen.queryByText('Delivered')).not.toBeInTheDocument()
     expect(screen.getAllByRole('listitem')).toHaveLength(2)
   })
+
+  it('marks the latest finished step as the current one while the order is moving', () => {
+    render(
+      <OrderTimeline
+        order={order({ paidAtUtc: '2026-12-05T12:01:00Z', acceptedAtUtc: '2026-12-05T12:03:00Z' })}
+      />,
+    )
+
+    expect(screen.getByText('Restaurant accepted').closest('li')).toHaveAttribute(
+      'aria-current',
+      'step',
+    )
+  })
+
+  it('has no current step once the order is delivered', () => {
+    render(<OrderTimeline order={order({ deliveredAtUtc: '2026-12-05T12:40:00Z' })} />)
+
+    expect(document.querySelector('[aria-current]')).toBeNull()
+  })
 })

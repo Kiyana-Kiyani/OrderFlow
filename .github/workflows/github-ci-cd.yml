@@ -22,6 +22,15 @@ jobs:
   frontend:
     uses: ./.github/workflows/frontend.yml
 
+  infrastructure:
+    uses: ./.github/workflows/infrastructure.yml
+    permissions:
+      contents: read
+      id-token: write
+    with:
+      plan: ${{ vars.AZURE_DEPLOY_ENABLED == 'true' && (github.ref == 'refs/heads/master' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) }}
+    secrets: inherit
+
   docker:
     name: Docker image (${{ matrix.name }})
     needs: test
