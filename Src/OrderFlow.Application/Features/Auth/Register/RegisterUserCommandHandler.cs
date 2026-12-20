@@ -19,9 +19,9 @@ namespace OrderFlow.Application.Features.Auth.Register
         {
             var result = await _authService.RegisterAsync(request.Email, request.Password, cancellationToken);
             if (result.Succeeded)
-                _logger.LogInformation("User with Email {Email} registered successfully.", request.Email);
+                _logger.LogInformation("User {UserId} registered successfully.", result.UserId);
             else
-                _logger.LogWarning("Failed registration attempt for Email {Email}.", request.Email);
+                _logger.LogWarning("Failed registration attempt.");
 
             return result;
         }

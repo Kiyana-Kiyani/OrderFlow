@@ -1,9 +1,12 @@
-﻿using MediatR;
+﻿using FluentValidation;
+using FluentValidation.Results;
+using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using OrderFlow.Application.Abstractions;
 using OrderFlow.Application.Abstractions.Authentication;
+using OrderFlow.Application.Common.Demo;
 using OrderFlow.Application.Common.Exceptions;
 using OrderFlow.Application.Security.Authorization;
 
@@ -37,6 +40,11 @@ namespace OrderFlow.Application.Features.MenuItems.ChangeMenuItemPrice
             var authorizationResult = await _authorizationService.AuthorizeAsync(_currentUser.User, restaurant, new ResourceOwnerRequirement());
             if (!authorizationResult.Succeeded)
                 throw new UnauthorizedAccessException("You are not allowed to edit this item.");
+
+            if (DemoAccounts.IsDemo(_currentUser.Email) &&
+                (request.Price < DemoAccounts.MinPrice || request.Price > DemoAccounts.MaxPrice))
+                throw new ValidationException([new ValidationFailure(nameof(request.Price),
+                    $"In the demo, prices must be between {DemoAccounts.MinPrice:0} and {DemoAccounts.MaxPrice:0} euros.")]);
 
             restaurant.ChangeMenuItemPrice(request.MenuItemId, request.Price);
 
