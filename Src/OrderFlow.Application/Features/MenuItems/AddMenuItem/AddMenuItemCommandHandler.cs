@@ -43,8 +43,8 @@ namespace OrderFlow.Application.Features.MenuItems.AddMenuItem
                 request.Description);
             await _dbContext.SaveChangesAsync(cancellationToken);
 
-            _logger.LogInformation("MenuItem {MenuItemId} ('{MenuItemName}') added to Restaurant {RestaurantId} by User {UserId}.",
-                menuItemId, request.Name, restaurant.Id, _currentUser.UserId);
+            _logger.LogInformation("MenuItem {MenuItemId} added to Restaurant {RestaurantId} by User {UserId}.",
+                menuItemId, restaurant.Id, _currentUser.UserId);
             return new AddMenuItemResponse(menuItemId);
         }
     }
