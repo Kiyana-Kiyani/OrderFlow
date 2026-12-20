@@ -6,17 +6,27 @@ export type LocationState = 'off' | 'waiting' | 'sharing' | 'blocked' | 'unsuppo
 const sendEveryMs = 60_000
 const isSupported = typeof navigator !== 'undefined' && 'geolocation' in navigator
 
-export function useShareLocation(enabled: boolean): LocationState {
+export type FixedLocation = { latitude: number; longitude: number }
+
+export function useShareLocation(enabled: boolean, fixedLocation?: FixedLocation): LocationState {
   const [state, setState] = useState<LocationState>('waiting')
+  const fixedLatitude = fixedLocation?.latitude
+  const fixedLongitude = fixedLocation?.longitude
 
   useEffect(() => {
-    if (!enabled || !isSupported) {
+    if (!enabled || (!isSupported && fixedLatitude === undefined)) {
       return
     }
 
     let cancelled = false
 
     function send() {
+      if (fixedLatitude !== undefined && fixedLongitude !== undefined) {
+        updateLocation(fixedLatitude, fixedLongitude)
+          .then(() => !cancelled && setState('sharing'))
+          .catch(() => {})
+        return
+      }
       navigator.geolocation.getCurrentPosition(
         (position) => {
           updateLocation(position.coords.latitude, position.coords.longitude)
@@ -34,10 +44,10 @@ export function useShareLocation(enabled: boolean): LocationState {
       cancelled = true
       clearInterval(timer)
     }
-  }, [enabled])
+  }, [enabled, fixedLatitude, fixedLongitude])
 
   if (!enabled) {
     return 'off'
   }
-  return isSupported ? state : 'unsupported'
+  return isSupported || fixedLatitude !== undefined ? state : 'unsupported'
 }

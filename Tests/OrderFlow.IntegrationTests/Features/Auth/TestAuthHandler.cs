@@ -10,6 +10,7 @@ namespace OrderFlow.IntegrationTests.Features.Auth
     {
         public const string UserIdHeader = "X-Test-UserId";
         public const string RoleHeader = "X-Test-Role";
+        public const string EmailHeader = "X-Test-Email";
 
         public TestAuthHandler(
             IOptionsMonitor<AuthenticationSchemeOptions> options,
@@ -42,6 +43,11 @@ namespace OrderFlow.IntegrationTests.Features.Auth
                 new Claim(ClaimTypes.NameIdentifier, userId),
                 new Claim(ClaimTypes.Name, "TestUser")
             };
+
+            if (Context.Request.Headers.TryGetValue(EmailHeader, out var email))
+            {
+                claims.Add(new Claim(ClaimTypes.Email, email.ToString()));
+            }
 
             if (Context.Request.Headers.TryGetValue(RoleHeader, out var customRoles))
             {

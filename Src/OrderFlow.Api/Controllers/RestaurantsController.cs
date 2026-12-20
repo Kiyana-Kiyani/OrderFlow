@@ -1,6 +1,9 @@
 ﻿using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using OrderFlow.Application.Common.Demo;
+using System.Security.Claims;
+using OrderFlow.Api.Security;
 using OrderFlow.Api.Contracts.Restaurants;
 using OrderFlow.Application.Common.Models;
 using OrderFlow.Application.Features.Restaurant.ActivateRestaurant;
@@ -80,6 +83,7 @@ namespace OrderFlow.Api.Controllers
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
         [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+        [BlockedInDemo]
         public async Task<IActionResult> Delete(Guid id, CancellationToken cancellationToken)
         {
             await _sender.Send(new RemoveRestaurantByIdCommand(id), cancellationToken);
@@ -101,6 +105,7 @@ namespace OrderFlow.Api.Controllers
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
         [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+        [BlockedInDemo]
         public async Task<IActionResult> ChangeAddress(Guid restaurantId, [FromBody] ChangeRestaurantAddressRequest request, CancellationToken cancellationToken)
         {
             var command = new ChangeRestaurantAddressCommand(restaurantId, request.NewAddress, request.NewLatitude, request.NewLongitude);
@@ -124,6 +129,7 @@ namespace OrderFlow.Api.Controllers
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
         [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+        [BlockedInDemo]
         public async Task<IActionResult> Deactivate(Guid restaurantId, CancellationToken cancellationToken)
         {
             await _sender.Send(new DeactivateRestaurantCommand(restaurantId), cancellationToken);
@@ -135,6 +141,7 @@ namespace OrderFlow.Api.Controllers
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
         [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+        [BlockedInDemo]
         public async Task<IActionResult> ChangeDescription(Guid restaurantId, [FromBody] string newDescription, CancellationToken cancellationToken)
         {
             await _sender.Send(new ChangeRestaurantDescriptionCommand(restaurantId, newDescription), cancellationToken);
@@ -146,6 +153,7 @@ namespace OrderFlow.Api.Controllers
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
         [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+        [BlockedInDemo]
         public async Task<IActionResult> ChangeName(Guid restaurantId, [FromBody] string newName, CancellationToken cancellationToken)
         {
             await _sender.Send(new ChangeRestaurantNameCommand(restaurantId, newName), cancellationToken);
@@ -171,7 +179,8 @@ namespace OrderFlow.Api.Controllers
         [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
         public async Task<IActionResult> Reject([FromRoute] Guid orderId, [FromBody] RejectOrderRequest? request, CancellationToken cancellationToken)
         {
-            await _sender.Send(new RejectOrderCommand(orderId, request?.Reason), cancellationToken);
+            var reason = DemoAccounts.IsDemo(User.FindFirstValue(ClaimTypes.Email)) ? null : request?.Reason;
+            await _sender.Send(new RejectOrderCommand(orderId, reason), cancellationToken);
             return NoContent();
         }
 

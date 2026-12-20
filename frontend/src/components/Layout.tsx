@@ -3,6 +3,7 @@ import { ShoppingCart, UtensilsCrossed } from 'lucide-react'
 import { useAuth } from '@/auth/AuthContext'
 import { useCart } from '@/cart/CartContext'
 import { cartCount } from '@/cart/cartReducer'
+import { DemoBanner } from '@/components/DemoBanner'
 import { SlowServerNotice } from '@/components/SlowServerNotice'
 import { Button } from '@/components/ui/button'
 import { useLiveOrderUpdates } from '@/realtime/useLiveOrderUpdates'
@@ -24,7 +25,7 @@ export function Layout() {
   }
 
   return (
-    <div className="min-h-screen">
+    <div className="flex min-h-screen flex-col">
       <header className="border-b bg-card">
         <nav className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3 sm:flex-nowrap sm:px-6 sm:py-4">
           <Link to="/" className="flex items-center gap-2 text-lg font-bold">
@@ -89,10 +90,17 @@ export function Layout() {
           </div>
         </nav>
       </header>
+      {user?.isDemo && <DemoBanner user={user} />}
       <SlowServerNotice />
-      <main className="mx-auto max-w-5xl px-4 sm:px-6">
+      <main className="mx-auto w-full max-w-5xl flex-1 px-4 sm:px-6">
         <Outlet />
       </main>
+      <footer className="mx-auto mt-12 flex w-full max-w-5xl flex-wrap gap-x-6 gap-y-2 border-t px-4 py-6 text-sm text-muted-foreground sm:px-6">
+        <span>OrderFlow · portfolio demo</span>
+        <Link to="/privacy" className="hover:text-foreground hover:underline">
+          Privacy
+        </Link>
+      </footer>
     </div>
   )
 }

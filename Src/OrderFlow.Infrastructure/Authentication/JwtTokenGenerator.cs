@@ -18,7 +18,8 @@ namespace OrderFlow.Infrastructure.Authentication
             _jwtOptions = jwtOptions.Value;
             _dbContext = dbContext;
         }
-        public string GenerateToken(Guid id, string email, IEnumerable<string> roles, Dictionary<string, string>? customClaims = null)
+        public string GenerateToken(Guid id, string email, IEnumerable<string> roles, Dictionary<string, string>? customClaims = null,
+            TimeSpan? lifetime = null)
         {
             var claims = CreateClaimsAsync(id, email, roles, customClaims);
 
@@ -29,7 +30,7 @@ namespace OrderFlow.Infrastructure.Authentication
                 issuer: _jwtOptions.Issuer,
                 audience: _jwtOptions.Audience,
                 claims: claims,
-                expires: DateTime.UtcNow.AddMinutes(_jwtOptions.ExpirationMinutes),
+                expires: DateTime.UtcNow.Add(lifetime ?? TimeSpan.FromMinutes(_jwtOptions.ExpirationMinutes)),
                 signingCredentials: creds);
 
             return new JwtSecurityTokenHandler().WriteToken(token);

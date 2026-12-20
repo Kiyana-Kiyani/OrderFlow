@@ -2,6 +2,7 @@
 using Microsoft.Extensions.Logging;
 using OrderFlow.Application.Abstractions;
 using OrderFlow.Application.Abstractions.Authentication;
+using OrderFlow.Application.Common.Demo;
 
 namespace OrderFlow.Application.Features.Couriers.UpdateLocation
 {
@@ -31,10 +32,13 @@ namespace OrderFlow.Application.Features.Couriers.UpdateLocation
                 throw new UnauthorizedAccessException("Courier identity is invalid.");
             }
 
-            await _courierTracker.TrackLocationAsync(courierId, request.Latitude, request.Longitude);
+            var (latitude, longitude) = DemoAccounts.IsDemo(_currentUser.Email)
+                ? (DemoAccounts.CourierLocation.Latitude, DemoAccounts.CourierLocation.Longitude)
+                : (request.Latitude, request.Longitude);
 
-            _logger.LogInformation("Courier {CourierId} updated location to (Lat: {Latitude}, Lng: {Longitude}).",
-                courierId, request.Latitude, request.Longitude);
+            await _courierTracker.TrackLocationAsync(courierId, latitude, longitude);
+
+            _logger.LogInformation("Courier {CourierId} updated location.", courierId);
 
             return new UpdateLocationResponse(true);
         }

@@ -37,8 +37,8 @@ namespace OrderFlow.Application.Features.Restaurant.RemoveRestaurant
             _dbContext.Restaurants.Remove(restaurant);
             await _dbContext.SaveChangesAsync(cancellationToken);
 
-            _logger.LogInformation("Restaurant {RestaurantId} ('{RestaurantName}') was permanently removed by User {UserId}.",
-                restaurant.Id, restaurant.Name, _currentUser.UserId);
+            _logger.LogInformation("Restaurant {RestaurantId} was permanently removed by User {UserId}.",
+                restaurant.Id, _currentUser.UserId);
         }
     }
 }

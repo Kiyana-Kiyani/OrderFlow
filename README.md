@@ -17,6 +17,8 @@ Customers order, restaurants cook, couriers deliver, and everyone sees each step
 
 ### 🌐 [Live demo: orderflow.kiyanakiyani.de](https://orderflow.kiyanakiyani.de)
 
+**Try it in one click:** pick *Customer*, *Restaurant owner* or *Courier* on the home page. No sign-up, and the demo stores no personal data.
+
 <sub>Runs on a free Azure setup that sleeps when idle: the first load can take up to a minute, then it is fast.</sub>
 
 [What it does](#-what-it-does) ·
@@ -298,7 +300,24 @@ flowchart LR
 - **Resource-based authorization:** an owner can only see and change their own restaurant; customers and couriers only see their own orders (others get `404`).
 - **Login protection:** strong password rules, lockout after 5 failed attempts, and per-IP **rate limiting** on login, register and refresh (`429`).
 - **CORS** allows only configured origins. **No tokens in logs** (SignalR's token in the URL is stripped from request logs).
+- **No personal data in logs:** log lines use IDs, never emails, addresses, locations or free text.
+- **Real client IP behind the proxy:** forwarded headers are read (one hop, from the Azure ingress), so rate limits count each visitor separately.
 - **Secrets** come from environment variables or user secrets, never from committed files.
+
+### 🎭 Public demo, privacy first
+
+The live site is a shared demo for visitors, so it is built to collect **no personal data**:
+
+| Risk | What the demo does |
+|---|---|
+| Sign-up stores emails | Sign-up is **off** (`Auth:RegistrationEnabled`, off by default). Visitors use one-click demo accounts. |
+| Visitors kick each other out | Demo logins don't touch the shared user row: a 2-hour token, no stored refresh token, logout is a no-op. |
+| Anyone could lock a demo account | Password login is refused for demo accounts and lockout is off for them. |
+| A visitor types their home address | Demo customers pick one of **3 sample addresses**, enforced on the server. |
+| The courier page sends real GPS | The demo courier shares a **fixed point** in central Berlin, within reach of all 8 restaurants. |
+| Someone writes text on public pages | Names, descriptions, new dishes, reject reasons and the courier name are **locked for demo users** (`403`). Prices are limited to 1–50 €. In the UI these controls stay **visible but greyed out**, with a short note, so visitors see the full product. |
+| One visitor closes a restaurant for everyone | Closing is locked, and a background job resets the demo restaurants (open, prices, sold-out dishes) every 30 minutes. |
+| Privacy page | A **privacy page** is linked in the footer. No cookies, no tracking, fonts are self-hosted. |
 
 ---
 
@@ -431,6 +450,7 @@ Real problems from building this project, and how they were solved:
 - **A demo that looked broken.** On the free Azure tier the API sleeps, and the first request took ~47 seconds while the page showed only grey placeholders. **Fix:** a global "waking up" notice that watches every running request (TanStack Query's `useIsFetching`), tested with fake timers.
 - **Images that never updated.** CI pushed new images, but Azure kept running the old ones until a new revision was created. **Fix:** a deploy job that points each container app at the commit's SHA tag, waits for the revisions to be ready and smoke tests `/health/live`.
 - **Adopting live infrastructure.** The Azure setup was first built by hand. Importing it into Terraform showed that the resource group sits in a different region than its resources (code with the wrong region would have recreated everything) and that the RabbitMQ password was a plain setting. **Fix:** match the code to reality until `plan` showed zero changes, and move the password into a Container Apps secret.
+- **A demo that strangers share.** One shared demo account would have signed visitors out of each other's sessions (one refresh token per user) and anyone could have locked it with five wrong passwords. **Fix:** a password-free demo login that never writes the user row, plus server-side limits so visitors can't store personal data or rewrite public pages.
 - **Notifications that never break anything.** Live messages are sent only after the database commit, are typed with the enum, and never fail the HTTP request. The client treats them as "something changed, reload".
 
 ---
@@ -459,7 +479,7 @@ npm run dev                        # http://localhost:5173
 | Seq (logs) | http://localhost:5341 |
 | RabbitMQ UI | http://localhost:15672 |
 
-With `SeedDemoData=true`, the API creates **8 Berlin demo restaurants** with menus and three demo users, all with the password from `SeedDemoPassword`:
+With `SeedDemoData=true`, the API creates **8 Berlin demo restaurants** with menus and three demo users. Sign in with the **"Try as …" buttons** on the home or login page (password login is turned off for demo accounts):
 
 | Role | Email |
 |---|---|
@@ -467,7 +487,7 @@ With `SeedDemoData=true`, the API creates **8 Berlin demo restaurants** with men
 | Restaurant owner | `owner.demo@example.com` |
 | Courier | `courier.demo@example.com` |
 
-> 💡 **Try the full flow:** open three browser profiles (customer, owner, courier), place an order, then accept, prepare and deliver it. Watch the customer's timeline update by itself.
+> 💡 **Try the full flow:** order as the customer, then use the demo bar to switch to the owner (accept, mark ready) and the courier (go online, accept, pick up, deliver). Open the order in a second browser profile to watch its timeline update by itself.
 
 <details>
 <summary><b>⚙️ Configuration reference (.env)</b></summary>

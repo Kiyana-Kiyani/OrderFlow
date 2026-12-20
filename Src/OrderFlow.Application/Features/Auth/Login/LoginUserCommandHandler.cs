@@ -18,9 +18,9 @@ namespace OrderFlow.Application.Features.Auth.Login
         {
             var result = await _authService.LoginAsync(request.Email, request.Password, cancellationToken);
             if (result.Succeeded)
-                _logger.LogInformation("User with Email {Email} logged in successfully.", request.Email);
+                _logger.LogInformation("User {UserId} logged in successfully.", result.UserId);
             else
-                _logger.LogWarning("Failed login attempt for Email {Email}.", request.Email);
+                _logger.LogWarning("Failed login attempt.");
             return result;
         }
     }

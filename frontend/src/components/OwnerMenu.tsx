@@ -15,6 +15,8 @@ import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ApiError } from '@/lib/api'
 import { formatPrice } from '@/lib/format'
+import { useAuth } from '@/auth/AuthContext'
+import { DemoLocked } from '@/components/DemoLocked'
 
 function useRefreshMenu(restaurantId: string) {
   const queryClient = useQueryClient()
@@ -28,6 +30,7 @@ function errorMessage(error: unknown) {
 
 export function OwnerMenu({ restaurantId }: { restaurantId: string }) {
   const { data: items, isPending, isError, refetch } = useMenuItems(restaurantId)
+  const { user } = useAuth()
 
   return (
     <div className="grid gap-6 md:grid-cols-[1fr_18rem]">
@@ -57,12 +60,18 @@ export function OwnerMenu({ restaurantId }: { restaurantId: string }) {
           </ul>
         )}
       </div>
-      <AddDishForm restaurantId={restaurantId} />
+      <DemoLocked
+        locked={user?.isDemo ?? false}
+        note="Adding dishes is locked in the demo. You can still change prices (1 to 50 euros) and mark dishes as sold out."
+      >
+        <AddDishForm restaurantId={restaurantId} />
+      </DemoLocked>
     </div>
   )
 }
 
 function MenuItemRow({ restaurantId, item }: { restaurantId: string; item: MenuItem }) {
+  const { user } = useAuth()
   const refreshMenu = useRefreshMenu(restaurantId)
   const [isEditingPrice, setIsEditingPrice] = useState(false)
   const [price, setPrice] = useState(String(item.price))
@@ -102,7 +111,8 @@ function MenuItemRow({ restaurantId, item }: { restaurantId: string; item: MenuI
             <Input
               aria-label={`Price of ${item.name}`}
               type="number"
-              min="0.01"
+              min={user?.isDemo ? '1' : '0.01'}
+              max={user?.isDemo ? '50' : undefined}
               step="0.01"
               required
               value={price}

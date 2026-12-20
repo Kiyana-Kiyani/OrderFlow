@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+﻿using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Options;
 using Microsoft.OpenApi.Models;
@@ -92,8 +92,15 @@ namespace OrderFlow.Api
                         tags: new[] { "ready" });
                 builder.Services.AddFrontendCors(builder.Configuration);
                 builder.Services.AddAuthRateLimiting(builder.Configuration);
+                builder.Services.AddProxyForwardedHeaders();
+                builder.Services.Configure<AuthFeatureOptions>(builder.Configuration.GetSection(AuthFeatureOptions.SectionName));
+                builder.Services.Configure<SeedOptions>(builder.Configuration.GetSection(SeedOptions.SectionName));
+                if (builder.Configuration.GetValue<bool>("Seed:DemoData:Enabled"))
+                    builder.Services.AddHostedService<DemoDataResetService>();
 
                 var app = builder.Build();
+
+                app.UseForwardedHeaders();
 
                 app.UseMiddleware<GlobalExceptionMiddleware>();
 

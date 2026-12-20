@@ -37,8 +37,8 @@ namespace OrderFlow.Application.Features.Restaurant.ChangeRestaurantName
 
             restaurant.ChangeName(request.NewName);
             await _dbContext.SaveChangesAsync(cancellationToken);
-            _logger.LogInformation("Restaurant {RestaurantId} name changed to '{NewName}' by user {UserId}.",
-                 restaurant.Id, request.NewName, _currentUser.UserId);
+            _logger.LogInformation("Restaurant {RestaurantId} name changed by user {UserId}.",
+                 restaurant.Id, _currentUser.UserId);
         }
     }
 }
