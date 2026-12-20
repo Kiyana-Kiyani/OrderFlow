@@ -1,4 +1,4 @@
-using MediatR;
+﻿using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -50,8 +50,8 @@ namespace OrderFlow.Application.Features.Restaurant.RejectOrder
 
             await _dbContext.SaveChangesAsync(cancellationToken);
 
-            _logger.LogWarning("Order {OrderId} was rejected by the restaurant. A refund is required. Reason: {Reason}",
-                order.Id, request.Reason);
+            _logger.LogWarning("Order {OrderId} was rejected by the restaurant. A refund is required.",
+                order.Id);
 
             // Notify only after the save, so the customer never hears about a change that was not stored.
             var message = string.IsNullOrWhiteSpace(request.Reason)

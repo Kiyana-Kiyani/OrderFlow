@@ -4,6 +4,7 @@ using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using OrderFlow.Application.Abstractions;
 using OrderFlow.Application.Abstractions.Authentication;
+using OrderFlow.Application.Common.Demo;
 using OrderFlow.Application.Common.Models;
 using OrderFlow.Infrastructure.Authentication;
 using System.IdentityModel.Tokens.Jwt;
@@ -14,6 +15,9 @@ namespace OrderFlow.Infrastructure.Identity
 {
     public class AuthService : IAuthService
     {
+        public const string DemoRefreshToken = "demo-session";
+        private static readonly TimeSpan DemoSessionLifetime = TimeSpan.FromHours(2);
+
         private readonly UserManager<AppIdentityUser> _userManager;
         private readonly SignInManager<AppIdentityUser> _signInManager;
         private readonly IJwtTokenGenerator _jwtTokenGenerator;
@@ -58,6 +62,9 @@ namespace OrderFlow.Infrastructure.Identity
 
         public async Task<AuthResult> LoginAsync(string email, string password, CancellationToken cancellationToken)
         {
+            if (DemoAccounts.IsDemo(email))
+                return AuthResult.Failure("Demo accounts sign in with the demo buttons.");
+
             var user = await _userManager.FindByEmailAsync(email);
             if (user is null)
                 return AuthResult.Failure("Invalid email or password.");
@@ -76,6 +83,9 @@ namespace OrderFlow.Infrastructure.Identity
             if (user is null)
                 return AuthResult.Failure("User not found.");
 
+            if (DemoAccounts.IsDemo(user.Email))
+                return AuthResult.SuccessfullLogout();
+
             user.RefreshToken = null;
             user.RefreshTokenExpiryTime = DateTime.MinValue;
 
@@ -89,6 +99,22 @@ namespace OrderFlow.Infrastructure.Identity
             return AuthResult.SuccessfullLogout();
         }
 
+
+        public async Task<AuthResult> DemoLoginAsync(string role, CancellationToken cancellationToken)
+        {
+            if (!DemoAccounts.EmailByRole.TryGetValue(role, out var email))
+                return AuthResult.Failure("Unknown demo role.");
+
+            var user = await _userManager.FindByEmailAsync(email);
+            if (user is null)
+                return AuthResult.Failure("The demo is not set up.");
+
+            var roles = await _userManager.GetRolesAsync(user);
+            var customClaims = await BuildCustomClaimsAsync(user.Id, roles);
+            var token = _jwtTokenGenerator.GenerateToken(user.Id, user.Email!, roles, customClaims, DemoSessionLifetime);
+
+            return AuthResult.Success(token, DemoRefreshToken, user.Id);
+        }
 
         private async Task<AuthResult> GenerateAuthResultForUserAsync(AppIdentityUser user)
         {
@@ -116,7 +142,8 @@ namespace OrderFlow.Infrastructure.Identity
                 return AuthResult.Failure("Invalid claims context.");
 
             var user = await _userManager.FindByIdAsync(userId.ToString());
-            if (user is null || user.RefreshToken != refreshToken || user.RefreshTokenExpiryTime <= DateTime.UtcNow)
+            if (user is null || DemoAccounts.IsDemo(user.Email) ||
+                user.RefreshToken != refreshToken || user.RefreshTokenExpiryTime <= DateTime.UtcNow)
                 return AuthResult.Failure("Invalid or expired refresh token request.");
 
             var roles = await _userManager.GetRolesAsync(user);

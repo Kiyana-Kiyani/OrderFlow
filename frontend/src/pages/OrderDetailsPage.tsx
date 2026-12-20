@@ -58,6 +58,22 @@ export function OrderDetailsPage() {
         Ordered {formatDateTime(order.createdAtUtc)} · Deliver to {order.customerAddress}
       </p>
 
+      {order.payment === 'Failed' && (
+        <div
+          role="status"
+          className="mt-4 max-w-xl rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm"
+        >
+          <p className="font-medium text-destructive">Payment declined</p>
+          <p className="mt-1 text-muted-foreground">
+            Payments are simulated here, and about 1 in 10 is declined on purpose to show how
+            failures are handled. Nothing was charged.{' '}
+            <Link to={`/restaurants/${order.restaurantId}`} className="text-foreground underline">
+              Order again
+            </Link>
+          </p>
+        </div>
+      )}
+
       {canCancel(order) && (
         <Button
           variant="outline"

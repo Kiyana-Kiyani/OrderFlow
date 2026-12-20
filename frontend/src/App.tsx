@@ -10,6 +10,7 @@ import { NotFoundPage } from '@/pages/NotFoundPage'
 import { OrderDetailsPage } from '@/pages/OrderDetailsPage'
 import { OwnerDashboardPage } from '@/pages/OwnerDashboardPage'
 import { OwnerRestaurantPage } from '@/pages/OwnerRestaurantPage'
+import { PrivacyPage } from '@/pages/PrivacyPage'
 import { RegisterPage } from '@/pages/RegisterPage'
 import { RestaurantPage } from '@/pages/RestaurantPage'
 import { RestaurantsPage } from '@/pages/RestaurantsPage'
@@ -71,6 +72,7 @@ function App() {
             </RequireAuth>
           }
         />
+        <Route path="privacy" element={<PrivacyPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>

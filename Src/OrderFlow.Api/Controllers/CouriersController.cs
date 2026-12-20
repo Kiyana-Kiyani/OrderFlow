@@ -1,6 +1,7 @@
 ﻿using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using OrderFlow.Api.Security;
 using OrderFlow.Application.Features.Couriers.AcceptDelivery;
 using OrderFlow.Application.Features.Couriers.CompleteDelivery;
 using OrderFlow.Application.Features.Couriers.GetAvailableJobs;
@@ -90,6 +91,7 @@ public class CouriersController : ControllerBase
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [BlockedInDemo]
     public async Task<IActionResult> UpdateProfile([FromBody] UpdateCourierProfileCommand command, CancellationToken cancellationToken)
     {
         await _sender.Send(command, cancellationToken);

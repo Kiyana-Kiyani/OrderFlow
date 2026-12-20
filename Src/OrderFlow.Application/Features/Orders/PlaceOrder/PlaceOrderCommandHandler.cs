@@ -1,9 +1,12 @@
-﻿using MassTransit;
+﻿using FluentValidation;
+using FluentValidation.Results;
+using MassTransit;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using OrderFlow.Application.Abstractions;
 using OrderFlow.Application.Abstractions.Authentication;
+using OrderFlow.Application.Common.Demo;
 using OrderFlow.Application.Common.Exceptions;
 using OrderFlow.Contracts.IntegrationEvents;
 using OrderFlow.Domain.Entities;
@@ -34,7 +37,16 @@ namespace OrderFlow.Application.Features.Orders.PlaceOrder
             if (restaurant is null)
                 throw new NotFoundException("Restaurant", request.RestaurantId);
 
-            var order = new CustomerOrder(_currentUser.UserId, request.RestaurantId, restaurant.Name, request.CustomerAddress, request.CustomerLatitude, request.CustomerLongitude);
+            var (address, latitude, longitude) = (request.CustomerAddress, request.CustomerLatitude, request.CustomerLongitude);
+            if (DemoAccounts.IsDemo(_currentUser.Email))
+            {
+                var sample = DemoAccounts.FindAddress(request.CustomerAddress)
+                    ?? throw new ValidationException([new ValidationFailure(nameof(request.CustomerAddress),
+                        "In the demo, pick one of the sample addresses.")]);
+                (address, latitude, longitude) = (sample.Address, sample.Latitude, sample.Longitude);
+            }
+
+            var order = new CustomerOrder(_currentUser.UserId, request.RestaurantId, restaurant.Name, address, latitude, longitude);
 
             var menuItemIds = request.Items.Select(c => c.MenuItemId).Distinct().ToList();
 

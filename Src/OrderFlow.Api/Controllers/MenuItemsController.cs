@@ -1,6 +1,7 @@
 ﻿using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using OrderFlow.Api.Security;
 using OrderFlow.Api.Contracts.MenuItems;
 using OrderFlow.Application.Features.MenuItems.AddMenuItem;
 using OrderFlow.Application.Features.MenuItems.ChangeMenuItemDescription;
@@ -51,6 +52,7 @@ namespace OrderFlow.Api.Controllers
         [ProducesResponseType(typeof(MenuItemDetailsResponse), StatusCodes.Status201Created)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
+        [BlockedInDemo]
         public async Task<IActionResult> AddMenuItem([FromRoute] Guid restaurantId, [FromBody] AddMenuItemRequest request, CancellationToken cancellationToken)
         {
             var command = new AddMenuItemCommand(restaurantId, request.Name, request.Price, request.Description);
@@ -64,6 +66,7 @@ namespace OrderFlow.Api.Controllers
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
+        [BlockedInDemo]
         public async Task<IActionResult> ChangeMenuItemDescription([FromRoute] Guid restaurantId, [FromRoute] Guid menuItemId, [FromBody] string? description, CancellationToken cancellationToken)
         {
             var command = new ChangeMenuItemDescriptionCommand(restaurantId, menuItemId, description);
@@ -112,6 +115,7 @@ namespace OrderFlow.Api.Controllers
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
+        [BlockedInDemo]
         public async Task<IActionResult> DeleteMenuItem([FromRoute] Guid restaurantId, [FromRoute] Guid menuItemId, CancellationToken cancellationToken)
         {
             var command = new RemoveMenuItemByIdCommand(restaurantId, menuItemId);

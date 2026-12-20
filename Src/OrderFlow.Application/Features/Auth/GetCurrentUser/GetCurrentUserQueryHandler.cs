@@ -1,5 +1,7 @@
-using MediatR;
+﻿using MediatR;
 using OrderFlow.Application.Abstractions.Authentication;
+
+using OrderFlow.Application.Common.Demo;
 
 namespace OrderFlow.Application.Features.Auth.GetCurrentUser
 {
@@ -12,6 +14,7 @@ namespace OrderFlow.Application.Features.Auth.GetCurrentUser
             _currentUser = currentUser;
         }
         public Task<CurrentUserResponse> Handle(GetCurrentUserQuery request, CancellationToken cancellationToken) =>
-            Task.FromResult(new CurrentUserResponse(_currentUser.UserId, _currentUser.Email, _currentUser.Roles));
+            Task.FromResult(new CurrentUserResponse(_currentUser.UserId, _currentUser.Email, _currentUser.Roles,
+                DemoAccounts.IsDemo(_currentUser.Email)));
     }
 }

@@ -4,6 +4,7 @@ import type { Role } from '@/api/auth'
 import { useAuth } from '@/auth/AuthContext'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
+import { DemoPicker } from '@/components/DemoPicker'
 
 const roleHome: Record<Role, { to: string; label: string } | null> = {
   Customer: { to: '/orders', label: 'My orders' },
@@ -47,6 +48,11 @@ export function HomePage() {
           <Link to="/restaurants">Browse restaurants</Link>
         </Button>
       </div>
+      {!user && (
+        <div className="mt-6 w-full max-w-3xl">
+          <DemoPicker />
+        </div>
+      )}
       <ul className="mt-12 grid w-full gap-4 sm:grid-cols-3">
         {steps.map((step) => (
           <li key={step.title}>

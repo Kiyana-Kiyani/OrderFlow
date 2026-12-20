@@ -30,8 +30,8 @@ namespace OrderFlow.Application.Features.Restaurant.CreateRestaurant
             _dbContext.Restaurants.Add(restaurant);
 
             await _dbContext.SaveChangesAsync(cancellationToken);
-            _logger.LogInformation("Restaurant {RestaurantId} ('{RestaurantName}') created successfully. Owner: {OwnerId}.",
-                 restaurant.Id, restaurant.Name, restaurant.OwnerUserId);
+            _logger.LogInformation("Restaurant {RestaurantId} created successfully. Owner: {OwnerId}.",
+                 restaurant.Id, restaurant.OwnerUserId);
             return new CreateRestaurantResponse(restaurant.Id);
         }
     }

@@ -1,7 +1,8 @@
-using Microsoft.AspNetCore.Identity;
+﻿using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using OrderFlow.Application.Common.Demo;
 using OrderFlow.Domain.Constants;
 using OrderFlow.Domain.Entities;
 using OrderFlow.Domain.Enums;
@@ -11,9 +12,9 @@ namespace OrderFlow.Infrastructure.Persistence.Seed
 {
     public static class DatabaseInitializer
     {
-        public const string DemoOwnerEmail = "owner.demo@example.com";
-        public const string DemoCourierEmail = "courier.demo@example.com";
-        public const string DemoCustomerEmail = "customer.demo@example.com";
+        public const string DemoOwnerEmail = DemoAccounts.OwnerEmail;
+        public const string DemoCourierEmail = DemoAccounts.CourierEmail;
+        public const string DemoCustomerEmail = DemoAccounts.CustomerEmail;
 
         public static async Task InitializeAsync(IServiceProvider services, bool migrateDatabase, SeedOptions seed,
             CancellationToken cancellationToken = default)
@@ -56,7 +57,7 @@ namespace OrderFlow.Infrastructure.Persistence.Seed
             }
 
             await EnsureUserAsync(provider, admin.Email, admin.Password, Roles.Admin);
-            logger.LogInformation("Admin account {Email} is ready.", admin.Email);
+            logger.LogInformation("Admin account is ready.");
         }
 
         private static async Task SeedDemoDataAsync(IServiceProvider provider, DemoDataSeedOptions demo, ILogger logger,
@@ -68,9 +69,9 @@ namespace OrderFlow.Infrastructure.Persistence.Seed
                 return;
             }
 
-            var owner = await EnsureUserAsync(provider, DemoOwnerEmail, demo.Password, Roles.Owner);
-            var courier = await EnsureUserAsync(provider, DemoCourierEmail, demo.Password, Roles.Courier);
-            await EnsureUserAsync(provider, DemoCustomerEmail, demo.Password, Roles.Customer);
+            var owner = await EnsureUserAsync(provider, DemoOwnerEmail, demo.Password, Roles.Owner, lockoutEnabled: false);
+            var courier = await EnsureUserAsync(provider, DemoCourierEmail, demo.Password, Roles.Courier, lockoutEnabled: false);
+            await EnsureUserAsync(provider, DemoCustomerEmail, demo.Password, Roles.Customer, lockoutEnabled: false);
 
             var dbContext = provider.GetRequiredService<ApplicationDbContext>();
 
@@ -80,8 +81,52 @@ namespace OrderFlow.Infrastructure.Persistence.Seed
             await SeedDemoRestaurantsAsync(dbContext, owner.Id, cancellationToken);
 
             await dbContext.SaveChangesAsync(cancellationToken);
-            logger.LogInformation("Demo data is ready. Demo users: {Owner}, {Courier}, {Customer}.",
-                DemoOwnerEmail, DemoCourierEmail, DemoCustomerEmail);
+
+            await ResetDemoRestaurantsAsync(dbContext, owner.Id, cancellationToken);
+            logger.LogInformation("Demo data is ready.");
+        }
+
+        public static async Task ResetDemoRestaurantsAsync(IServiceProvider services, CancellationToken cancellationToken = default)
+        {
+            using var scope = services.CreateScope();
+            var provider = scope.ServiceProvider;
+            var userManager = provider.GetRequiredService<UserManager<AppIdentityUser>>();
+            var owner = await userManager.FindByEmailAsync(DemoOwnerEmail);
+            if (owner is null)
+                return;
+
+            await ResetDemoRestaurantsAsync(provider.GetRequiredService<ApplicationDbContext>(), owner.Id, cancellationToken);
+        }
+
+        private static async Task ResetDemoRestaurantsAsync(ApplicationDbContext dbContext, Guid ownerId,
+            CancellationToken cancellationToken)
+        {
+            var restaurants = await dbContext.Restaurants
+                .Include(r => r.MenuItems)
+                .Where(r => r.OwnerUserId == ownerId)
+                .ToListAsync(cancellationToken);
+
+            foreach (var restaurant in restaurants)
+            {
+                var demo = DemoRestaurants.All.FirstOrDefault(d => d.Name == restaurant.Name);
+                if (demo is null)
+                    continue;
+
+                restaurant.Activate();
+                foreach (var item in restaurant.MenuItems)
+                {
+                    var seeded = demo.Menu.FirstOrDefault(m => m.Name == item.Name);
+                    if (seeded is null)
+                        continue;
+
+                    if (item.Price != seeded.Price)
+                        restaurant.ChangeMenuItemPrice(item.Id, seeded.Price);
+                    if (!item.IsAvailable)
+                        restaurant.MarkMenuItemAvailable(item.Id);
+                }
+            }
+
+            await dbContext.SaveChangesAsync(cancellationToken);
         }
 
         private static async Task SeedDemoRestaurantsAsync(ApplicationDbContext dbContext, Guid ownerId,
@@ -106,7 +151,8 @@ namespace OrderFlow.Infrastructure.Persistence.Seed
             }
         }
 
-        private static async Task<AppIdentityUser> EnsureUserAsync(IServiceProvider provider, string email, string password, string role)
+        private static async Task<AppIdentityUser> EnsureUserAsync(IServiceProvider provider, string email, string password, string role,
+            bool lockoutEnabled = true)
         {
             var userManager = provider.GetRequiredService<UserManager<AppIdentityUser>>();
 
@@ -119,6 +165,9 @@ namespace OrderFlow.Infrastructure.Persistence.Seed
 
             if (!await userManager.IsInRoleAsync(user, role))
                 EnsureSucceeded(await userManager.AddToRoleAsync(user, role), $"add {email} to role {role}");
+
+            if (user.LockoutEnabled != lockoutEnabled)
+                EnsureSucceeded(await userManager.SetLockoutEnabledAsync(user, lockoutEnabled), $"set lockout for {email}");
 
             return user;
         }

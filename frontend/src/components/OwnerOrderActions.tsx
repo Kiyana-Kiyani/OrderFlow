@@ -8,12 +8,14 @@ import {
 } from '@/api/owner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { useAuth } from '@/auth/AuthContext'
 import { ApiError } from '@/lib/api'
 
 export function OwnerOrderActions({ order }: { order: RestaurantOrder }) {
   const queryClient = useQueryClient()
   const [isRejecting, setIsRejecting] = useState(false)
   const [reason, setReason] = useState('')
+  const { user } = useAuth()
 
   const action = useMutation({
     mutationFn: ({ type, reason }: { type: OwnerAction; reason?: string }) =>
@@ -43,7 +45,11 @@ export function OwnerOrderActions({ order }: { order: RestaurantOrder }) {
       <form onSubmit={handleReject} className="flex w-full flex-wrap items-center gap-2">
         <Input
           aria-label="Reason for rejecting"
-          placeholder="Reason (optional), e.g. out of dough"
+          placeholder={
+            user?.isDemo ? 'Reason: locked in the demo' : 'Reason (optional), e.g. out of dough'
+          }
+          title={user?.isDemo ? 'Real owners can tell the customer why.' : undefined}
+          disabled={user?.isDemo}
           maxLength={200}
           value={reason}
           onChange={(e) => setReason(e.target.value)}
