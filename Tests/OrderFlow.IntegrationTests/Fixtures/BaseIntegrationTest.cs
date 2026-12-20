@@ -31,10 +31,13 @@ namespace OrderFlow.IntegrationTests.Fixtures
             _sender = _scope.ServiceProvider.GetRequiredService<ISender>();
         }
 
-        protected void ActAs(Guid userId, string role)
+        protected void ActAs(Guid userId, string role, string? email = null)
         {
             Client.DefaultRequestHeaders.Remove(Features.Auth.TestAuthHandler.UserIdHeader);
             Client.DefaultRequestHeaders.Remove(Features.Auth.TestAuthHandler.RoleHeader);
+            Client.DefaultRequestHeaders.Remove(Features.Auth.TestAuthHandler.EmailHeader);
+            if (email is not null)
+                Client.DefaultRequestHeaders.Add(Features.Auth.TestAuthHandler.EmailHeader, email);
             Client.DefaultRequestHeaders.Add(Features.Auth.TestAuthHandler.UserIdHeader, userId.ToString());
             Client.DefaultRequestHeaders.Add(Features.Auth.TestAuthHandler.RoleHeader, role);
         }
