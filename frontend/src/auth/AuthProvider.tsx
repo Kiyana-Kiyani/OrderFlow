@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { getCurrentUser, login, logout, register } from '@/api/auth'
+import { demoLogin, getCurrentUser, login, logout, register, type DemoRole } from '@/api/auth'
 import { AuthContext } from '@/auth/AuthContext'
 import { setSessionExpiredHandler } from '@/lib/api'
 import { clearTokens, getTokens, saveTokens } from '@/lib/tokens'
@@ -23,18 +23,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     retry: false,
   })
 
-  async function signIn(email: string, password: string) {
-    const result = await login(email, password)
+  async function startSession(result: { token: string; refreshToken: string }) {
     saveTokens({ accessToken: result.token, refreshToken: result.refreshToken })
-    await queryClient.fetchQuery({ queryKey: ['currentUser'], queryFn: getCurrentUser })
+    await queryClient.fetchQuery({
+      queryKey: ['currentUser'],
+      queryFn: getCurrentUser,
+      staleTime: 0,
+    })
     setHasTokens(true)
+    void queryClient.resetQueries({
+      predicate: (query) => !['auth', 'currentUser'].includes(String(query.queryKey[0])),
+    })
+  }
+
+  async function signIn(email: string, password: string) {
+    await startSession(await login(email, password))
   }
 
   async function signUp(email: string, password: string) {
-    const result = await register(email, password)
-    saveTokens({ accessToken: result.token, refreshToken: result.refreshToken })
-    await queryClient.fetchQuery({ queryKey: ['currentUser'], queryFn: getCurrentUser })
-    setHasTokens(true)
+    await startSession(await register(email, password))
+  }
+
+  async function signInDemo(role: DemoRole) {
+    await startSession(await demoLogin(role))
   }
 
   async function signOut() {
@@ -49,7 +60,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   return (
     <AuthContext.Provider
-      value={{ user: hasTokens ? (user ?? null) : null, isLoading, signIn, signOut, signUp }}
+      value={{
+        user: hasTokens ? (user ?? null) : null,
+        isLoading,
+        signIn,
+        signOut,
+        signUp,
+        signInDemo,
+      }}
     >
       {children}
     </AuthContext.Provider>

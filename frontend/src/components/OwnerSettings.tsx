@@ -11,6 +11,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { ApiError } from '@/lib/api'
+import { useAuth } from '@/auth/AuthContext'
+import { DemoLocked } from '@/components/DemoLocked'
 
 function errorMessage(error: unknown) {
   return error instanceof ApiError ? error.message : 'Something went wrong.'
@@ -18,6 +20,7 @@ function errorMessage(error: unknown) {
 
 export function OwnerSettings({ restaurant }: { restaurant: Restaurant }) {
   const queryClient = useQueryClient()
+  const { user } = useAuth()
 
   function refreshRestaurants() {
     queryClient.invalidateQueries({ queryKey: ['restaurants'] })
@@ -31,32 +34,37 @@ export function OwnerSettings({ restaurant }: { restaurant: Restaurant }) {
 
   return (
     <div className="grid max-w-xl gap-6">
-      <Card>
-        <CardHeader>
-          <CardTitle>{restaurant.isActive ? 'Open for orders' : 'Closed'}</CardTitle>
-          <CardDescription>
-            {restaurant.isActive
-              ? 'Customers can find your restaurant and place orders.'
-              : 'Your restaurant is hidden and customers cannot order.'}
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Button
-            variant={restaurant.isActive ? 'outline' : 'default'}
-            disabled={toggleOpen.isPending}
-            onClick={() => toggleOpen.mutate()}
-          >
-            {restaurant.isActive ? 'Close restaurant' : 'Open restaurant'}
-          </Button>
-          {toggleOpen.isError && (
-            <p role="alert" className="mt-2 text-sm text-destructive">
-              {errorMessage(toggleOpen.error)}
-            </p>
-          )}
-        </CardContent>
-      </Card>
+      <DemoLocked
+        locked={user?.isDemo ?? false}
+        note="Locked in the demo, so the restaurants stay the same for every visitor. Real owners can open or close their restaurant and edit these details."
+      >
+        <Card>
+          <CardHeader>
+            <CardTitle>{restaurant.isActive ? 'Open for orders' : 'Closed'}</CardTitle>
+            <CardDescription>
+              {restaurant.isActive
+                ? 'Customers can find your restaurant and place orders.'
+                : 'Your restaurant is hidden and customers cannot order.'}
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Button
+              variant={restaurant.isActive ? 'outline' : 'default'}
+              disabled={toggleOpen.isPending}
+              onClick={() => toggleOpen.mutate()}
+            >
+              {restaurant.isActive ? 'Close restaurant' : 'Open restaurant'}
+            </Button>
+            {toggleOpen.isError && (
+              <p role="alert" className="mt-2 text-sm text-destructive">
+                {errorMessage(toggleOpen.error)}
+              </p>
+            )}
+          </CardContent>
+        </Card>
 
-      <DetailsForm restaurant={restaurant} onSaved={refreshRestaurants} />
+        <DetailsForm restaurant={restaurant} onSaved={refreshRestaurants} />
+      </DemoLocked>
     </div>
   )
 }

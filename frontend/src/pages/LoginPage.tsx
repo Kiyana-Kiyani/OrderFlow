@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { Bike, ChefHat, Radio, UtensilsCrossed } from 'lucide-react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router'
 import { useAuth } from '@/auth/AuthContext'
+import { DemoPicker } from '@/components/DemoPicker'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -111,6 +112,7 @@ export function LoginPage() {
               </Link>
             </p>
           </form>
+          <DemoPicker title="Or try a demo account" stacked className="mt-8 border-t pt-6" />
         </div>
       </div>
     </section>

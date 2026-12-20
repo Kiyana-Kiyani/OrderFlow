@@ -9,6 +9,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Skeleton } from '@/components/ui/skeleton'
 import { ApiError } from '@/lib/api'
 import { useShareLocation, type LocationState } from '@/realtime/useShareLocation'
+import { useAuthOptions } from '@/api/auth'
+import { useAuth } from '@/auth/AuthContext'
 
 export function CourierDashboardPage() {
   const { data: profile, isPending, isError, error, refetch } = useCourierProfile()
@@ -65,7 +67,13 @@ const locationMessages: Record<LocationState, string> = {
 
 function AvailabilityCard({ profile }: { profile: CourierProfile }) {
   const queryClient = useQueryClient()
-  const location = useShareLocation(profile.isAvailable)
+  const { user } = useAuth()
+  const { data: options } = useAuthOptions()
+  const demoPoint = user?.isDemo ? options?.demoCourierLocation : undefined
+  const location = useShareLocation(
+    profile.isAvailable && (!user?.isDemo || demoPoint !== undefined),
+    demoPoint,
+  )
   const [isEditing, setIsEditing] = useState(false)
   const toggle = useMutation({
     mutationFn: toggleAvailability,
@@ -88,7 +96,11 @@ function AvailabilityCard({ profile }: { profile: CourierProfile }) {
           </span>
         </CardTitle>
         <CardDescription>Vehicle: {profile.vehicleType}</CardDescription>
-        <p className="text-sm text-muted-foreground">{locationMessages[location]}</p>
+        <p className="text-sm text-muted-foreground">
+          {user?.isDemo && location !== 'off'
+            ? 'In the demo, your position is a sample point in central Berlin, so your real location is never shared.'
+            : locationMessages[location]}
+        </p>
       </CardHeader>
       <CardContent>
         {isEditing ? (
@@ -102,7 +114,16 @@ function AvailabilityCard({ profile }: { profile: CourierProfile }) {
             >
               {profile.isAvailable ? 'Go offline' : 'Go online'}
             </Button>
-            <Button variant="ghost" onClick={() => setIsEditing(true)}>
+            <Button
+              variant="ghost"
+              disabled={user?.isDemo}
+              title={
+                user?.isDemo
+                  ? 'Locked in the demo. Real couriers can edit their profile.'
+                  : undefined
+              }
+              onClick={() => setIsEditing(true)}
+            >
               Edit profile
             </Button>
           </div>
