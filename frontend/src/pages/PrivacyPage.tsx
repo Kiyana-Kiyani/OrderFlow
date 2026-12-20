@@ -46,8 +46,9 @@ export function PrivacyPage() {
           When you open the website, your browser sends technical data such as your IP address and
           the time of the request. This is needed to deliver the website and keep it secure. The
           application uses your IP address only in memory, for one minute, to limit repeated sign-in
-          attempts. It is not stored. Application logs contain technical IDs only, never emails,
-          addresses or locations.
+          attempts, and does not store it. Microsoft, as our hosting provider, may process it
+          briefly in its technical logs under its data processing agreement. Application logs
+          contain technical IDs only, never emails, addresses or locations.
         </p>
         <p>
           Legal basis: Art. 6 (1) (f) GDPR, our legitimate interest in a secure, working website.
