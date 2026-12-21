@@ -7,23 +7,14 @@ namespace OrderFlow.Api.Security;
 public static class RateLimitingSetup
 {
     public const string AuthPolicy = "auth";
+    public const string DemoPolicy = "demo";
 
     public static IServiceCollection AddAuthRateLimiting(this IServiceCollection services, IConfiguration configuration)
     {
-        var permitLimit = configuration.GetValue("RateLimiting:Auth:PermitLimit", 10);
-        var windowSeconds = configuration.GetValue("RateLimiting:Auth:WindowSeconds", 60);
-
         services.AddRateLimiter(options =>
         {
-            options.AddPolicy(AuthPolicy, httpContext =>
-                RateLimitPartition.GetFixedWindowLimiter(
-                    partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-                    factory: _ => new FixedWindowRateLimiterOptions
-                    {
-                        PermitLimit = permitLimit,
-                        Window = TimeSpan.FromSeconds(windowSeconds),
-                        QueueLimit = 0
-                    }));
+            AddPerIpPolicy(options, AuthPolicy, configuration, "RateLimiting:Auth", defaultLimit: 10);
+            AddPerIpPolicy(options, DemoPolicy, configuration, "RateLimiting:Demo", defaultLimit: 30);
 
             options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
             options.OnRejected = async (context, cancellationToken) =>
@@ -40,5 +31,22 @@ public static class RateLimitingSetup
         });
 
         return services;
+    }
+
+    private static void AddPerIpPolicy(RateLimiterOptions options, string policyName, IConfiguration configuration,
+        string section, int defaultLimit)
+    {
+        var permitLimit = configuration.GetValue($"{section}:PermitLimit", defaultLimit);
+        var windowSeconds = configuration.GetValue($"{section}:WindowSeconds", 60);
+
+        options.AddPolicy(policyName, httpContext =>
+            RateLimitPartition.GetFixedWindowLimiter(
+                partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                factory: _ => new FixedWindowRateLimiterOptions
+                {
+                    PermitLimit = permitLimit,
+                    Window = TimeSpan.FromSeconds(windowSeconds),
+                    QueueLimit = 0
+                }));
     }
 }

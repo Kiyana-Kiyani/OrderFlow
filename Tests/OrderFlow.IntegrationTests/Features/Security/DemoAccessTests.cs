@@ -1,5 +1,7 @@
 using FluentAssertions;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
@@ -9,8 +11,10 @@ using OrderFlow.Application.Common.Demo;
 using OrderFlow.Domain.Entities;
 using OrderFlow.Infrastructure.Identity;
 using OrderFlow.Infrastructure.Persistence;
+using OrderFlow.Infrastructure.Persistence.Seed;
 using OrderFlow.IntegrationTests.Fixtures;
 using System.Net;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 
 namespace OrderFlow.IntegrationTests.Features.Security;
@@ -137,6 +141,56 @@ public class DemoAccessTests : BaseIntegrationTest
         order.CustomerAddress.Should().Be(sample.Address);
         order.CustomerLatitude.Should().Be(sample.Latitude);
         order.CustomerLongitude.Should().Be(sample.Longitude);
+    }
+
+    [Fact]
+    public async Task RealDemoToken_ShouldBeBlocked_OnARenameButAllowed_OnAnOrdinaryRead()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var demoFactory = CreateDemoFactory().WithWebHostBuilder(builder =>
+            builder.ConfigureTestServices(services =>
+                services.PostConfigure<AuthenticationOptions>(options =>
+                {
+                    options.DefaultAuthenticateScheme = "Bearer";
+                    options.DefaultChallengeScheme = "Bearer";
+                    options.DefaultScheme = "Bearer";
+                })));
+        var client = demoFactory.CreateClient();
+        var login = await client.PostAsJsonAsync("/api/v1/auth/demo", new { Role = "Owner" }, ct);
+        var token = (await login.Content.ReadFromJsonAsync<TokenBody>(ct))!.Token;
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+        var me = await client.GetAsync("/api/v1/auth/me", ct);
+        var rename = await client.PatchAsJsonAsync($"/api/v1/restaurants/{Guid.NewGuid()}/name", "My name", ct);
+
+        me.StatusCode.Should().Be(HttpStatusCode.OK);
+        rename.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
+    public async Task DemoReset_ShouldRemoveOldDemoOrders_AndKeepRecentOnes()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var demoFactory = CreateDemoFactory();
+        var customer = await FindUserAsync(demoFactory, DemoAccounts.CustomerEmail);
+        var sample = DemoAccounts.SampleAddresses[0];
+        var oldOrder = new CustomerOrder(customer.Id, Guid.NewGuid(), "Old", sample.Address, sample.Latitude, sample.Longitude);
+        var newOrder = new CustomerOrder(customer.Id, Guid.NewGuid(), "New", sample.Address, sample.Latitude, sample.Longitude);
+        using (var scope = demoFactory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            db.CustomerOrders.AddRange(oldOrder, newOrder);
+            db.Entry(oldOrder).Property(o => o.CreatedAt).CurrentValue = DateTime.UtcNow.AddHours(-3);
+            await db.SaveChangesAsync(ct);
+        }
+
+        var removed = await DatabaseInitializer.ResetDemoDataAsync(demoFactory.Services, ct);
+
+        removed.Should().Be(1);
+        using var check = demoFactory.Services.CreateScope();
+        var left = await check.ServiceProvider.GetRequiredService<ApplicationDbContext>()
+            .CustomerOrders.AsNoTracking().Select(o => o.Id).ToListAsync(ct);
+        left.Should().ContainSingle().Which.Should().Be(newOrder.Id);
     }
 
     private WebApplicationFactory<Program> CreateDemoFactory() =>

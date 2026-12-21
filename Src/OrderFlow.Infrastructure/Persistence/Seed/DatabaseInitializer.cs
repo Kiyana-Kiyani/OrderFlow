@@ -86,16 +86,27 @@ namespace OrderFlow.Infrastructure.Persistence.Seed
             logger.LogInformation("Demo data is ready.");
         }
 
-        public static async Task ResetDemoRestaurantsAsync(IServiceProvider services, CancellationToken cancellationToken = default)
+        public static readonly TimeSpan DemoOrderLifetime = TimeSpan.FromHours(2);
+
+        public static async Task<int> ResetDemoDataAsync(IServiceProvider services, CancellationToken cancellationToken = default)
         {
             using var scope = services.CreateScope();
             var provider = scope.ServiceProvider;
             var userManager = provider.GetRequiredService<UserManager<AppIdentityUser>>();
-            var owner = await userManager.FindByEmailAsync(DemoOwnerEmail);
-            if (owner is null)
-                return;
+            var dbContext = provider.GetRequiredService<ApplicationDbContext>();
 
-            await ResetDemoRestaurantsAsync(provider.GetRequiredService<ApplicationDbContext>(), owner.Id, cancellationToken);
+            var owner = await userManager.FindByEmailAsync(DemoOwnerEmail);
+            if (owner is not null)
+                await ResetDemoRestaurantsAsync(dbContext, owner.Id, cancellationToken);
+
+            var customer = await userManager.FindByEmailAsync(DemoCustomerEmail);
+            if (customer is null)
+                return 0;
+
+            var cutoff = DateTime.UtcNow - DemoOrderLifetime;
+            return await dbContext.CustomerOrders
+                .Where(o => o.CustomerUserId == customer.Id && o.CreatedAt < cutoff)
+                .ExecuteDeleteAsync(cancellationToken);
         }
 
         private static async Task ResetDemoRestaurantsAsync(ApplicationDbContext dbContext, Guid ownerId,
