@@ -88,8 +88,10 @@ namespace OrderFlow.Infrastructure.Notifications
 
                 if (isCourier && !string.IsNullOrEmpty(userId))
                 {
-                    await _redisDb.KeyDeleteAsync(CourierRedisKeys.Presence(userId.ToLowerInvariant()));
-                    _logger.LogInformation("Courier {UserId} disconnected. Presence removed from Redis.", userId);
+                    var courierId = userId.ToLowerInvariant();
+                    await _redisDb.KeyDeleteAsync(CourierRedisKeys.Presence(courierId));
+                    await _redisDb.GeoRemoveAsync(CourierRedisKeys.Locations, courierId);
+                    _logger.LogInformation("Courier {UserId} disconnected. Presence and location removed from Redis.", userId);
                 }
             }
 

@@ -24,11 +24,12 @@ namespace OrderFlow.Infrastructure.Persistence.Seed
             {
                 try
                 {
-                    await DatabaseInitializer.ResetDemoRestaurantsAsync(_services, stoppingToken);
+                    var removedOrders = await DatabaseInitializer.ResetDemoDataAsync(_services, stoppingToken);
+                    _logger.LogInformation("Demo data reset. Removed {Count} old demo orders.", removedOrders);
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {
-                    _logger.LogWarning(ex, "Could not reset the demo restaurants.");
+                    _logger.LogWarning(ex, "Could not reset the demo data.");
                 }
             }
         }

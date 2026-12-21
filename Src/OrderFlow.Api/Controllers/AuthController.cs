@@ -38,7 +38,7 @@ namespace OrderFlow.Api.Controllers
                 DemoAccounts.SampleAddresses, DemoAccounts.CourierLocation));
 
         [HttpPost("demo")]
-        [EnableRateLimiting(RateLimitingSetup.AuthPolicy)]
+        [EnableRateLimiting(RateLimitingSetup.DemoPolicy)]
         [ProducesResponseType(typeof(LoginUserResponse), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
