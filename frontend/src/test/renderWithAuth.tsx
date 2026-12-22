@@ -10,7 +10,7 @@ type Options = {
   path?: string
   route?: string
   extraRoutes?: ReactNode
-  authOptions?: Partial<AuthOptions>
+  authOptions?: Partial<AuthOptions> | null
 }
 
 export const defaultAuthOptions: AuthOptions = {
@@ -32,7 +32,9 @@ export function renderWithAuth(ui: ReactNode, options: Options = {}) {
   }
 
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  queryClient.setQueryData(['auth', 'options'], { ...defaultAuthOptions, ...options.authOptions })
+  if (options.authOptions !== null) {
+    queryClient.setQueryData(['auth', 'options'], { ...defaultAuthOptions, ...options.authOptions })
+  }
 
   return render(
     <QueryClientProvider client={queryClient}>

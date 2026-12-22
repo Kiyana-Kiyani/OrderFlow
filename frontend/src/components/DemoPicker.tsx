@@ -13,13 +13,19 @@ export function DemoPicker({
   stacked = false,
   className,
 }: Props) {
-  const { data: options, isPending: isLoadingOptions } = useAuthOptions()
+  const {
+    data: options,
+    isPending: isLoadingOptions,
+    isError: optionsFailed,
+    isFetching: isRetryingOptions,
+    refetch: retryOptions,
+  } = useAuthOptions()
   const { signInDemo } = useAuth()
   const navigate = useNavigate()
   const [pending, setPending] = useState<DemoRole | null>(null)
   const [error, setError] = useState<string | null>(null)
 
-  if (!isLoadingOptions && !options?.demoEnabled) {
+  if (options && !options.demoEnabled) {
     return null
   }
 
@@ -52,7 +58,7 @@ export function DemoPicker({
           <button
             key={info.role}
             type="button"
-            disabled={pending !== null || isLoadingOptions}
+            disabled={pending !== null || !options}
             onClick={() => start(info.role, info.home)}
             className="flex flex-col items-start gap-1 rounded-xl border bg-card p-4 text-left transition hover:-translate-y-0.5 hover:border-primary hover:shadow-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-60"
           >
@@ -66,6 +72,21 @@ export function DemoPicker({
       </div>
       {isLoadingOptions && (
         <p className="text-sm text-muted-foreground">Waking up the server, one moment…</p>
+      )}
+      {optionsFailed && (
+        <div role="alert" className="flex flex-wrap items-center gap-3 text-sm">
+          <span className="text-muted-foreground">
+            The server is still starting. On the free plan this can take a minute or two.
+          </span>
+          <button
+            type="button"
+            disabled={isRetryingOptions}
+            onClick={() => retryOptions()}
+            className="font-medium underline disabled:opacity-60"
+          >
+            {isRetryingOptions ? 'Trying…' : 'Try again'}
+          </button>
+        </div>
       )}
       {error && (
         <p role="alert" className="text-sm text-destructive">

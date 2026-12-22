@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { apiGet, apiPost } from '@/lib/api'
+import { coldStartRetryDelay, shouldRetryDuringColdStart } from '@/lib/retry'
 
 export type Role = 'Admin' | 'Owner' | 'Courier' | 'Customer'
 
@@ -56,5 +57,11 @@ export function getAuthOptions() {
 }
 
 export function useAuthOptions() {
-  return useQuery({ queryKey: ['auth', 'options'], queryFn: getAuthOptions, staleTime: Infinity })
+  return useQuery({
+    queryKey: ['auth', 'options'],
+    queryFn: getAuthOptions,
+    staleTime: Infinity,
+    retry: shouldRetryDuringColdStart,
+    retryDelay: coldStartRetryDelay,
+  })
 }
